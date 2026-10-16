@@ -13,6 +13,8 @@
 #   KS_KITTY        kitty binary (default: the private bundle made by tools/mkbundle.sh)
 #   KS_VM           set to 1 in the tart guest: kitty starts with ~/ks/glshim.dylib inserted (see tools/glshim.c),
 #                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
+#   KS_POSITION     window position as XxY, e.g. 0x400; give each parallel lane its own, because kitty
+#                   does not render a covered window
 #   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1).
 #                   Without AeroSpace (the tart VM) the window stays where macOS puts it.
 # The window must stay visible: kitty does not render an occluded window.
@@ -118,6 +120,7 @@ if [ "$pipeline" != none ]; then
     # kitty shlex-splits custom_shaders, so quote the path (the guest's shared folder has spaces).
     opts+=(-o "custom_shaders=$(printf '%q' "$pipeline")")
 fi
+[ -n "${KS_POSITION:-}" ] && opts+=(--position "$KS_POSITION")
 # Options a trigger needs before it fires at all.
 case "$scenario" in
     # bell-in-window fires only when the visual bell is on (kitty/screen.c).
@@ -174,23 +177,11 @@ center_click() {
     read -r x y w h <<<"$bounds"
     cliclick "c:$(( x + w / 2 )),$(( y + h / 2 ))"
 }
-# Kitty is drawing once a cursor move reaches the screen.  A fresh launch can stay black for a
-# while (seen in the tart guest on the first launch of a batch).
-warm() {
-    local i before
-    for i in $(seq 40); do
-        shot warm >/dev/null; before="$(md5 -q "$out/warm.png")"
-        send "go $(( i % 2 + 1 )) 1"; ms 250; shot warm >/dev/null
-        if [ "$(md5 -q "$out/warm.png")" != "$before" ]; then rm -f "$out/warm.png"; send 'go 1 1'; ms 100; return; fi
-    done
-    echo "kitty never drew a cursor move" >&2; exit 1
-}
 split() {
     rc launch --cwd=current sh "$here/stage.sh" 2 >/dev/null
     ms 400
 }
 
-warm
 if [ -n "${KS_VIDEO:-}" ]; then
     read -r x y w h <<<"$bounds"
     secs="${KS_VIDEO_SECS:-15}"
