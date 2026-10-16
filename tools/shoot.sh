@@ -17,7 +17,8 @@
 #   KS_VM           set to 1 in the tart guest: kitty starts with ~/ks/glshim.dylib inserted (see tools/glshim.c),
 #                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
 #   KS_POSITION     window position as XxY, e.g. 0x400; give each parallel lane its own, because kitty
-#                   does not render a covered window
+#                   does not render a covered window. idle* scenarios need their kitty in front
+#                   throughout, so they run alone, never beside another lane.
 #   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1).
 #                   Without AeroSpace (the tart VM) the window stays where macOS puts it.
 # The window must stay visible: kitty does not render an occluded window.
@@ -100,10 +101,12 @@ sc_user-event() {       # shader_event sent twice
     rc action shader_event focus-mode >/dev/null; ms 300; shot settle
 }
 sc_focus-mode() { sc_user-event; }
-sc_idle() {             # one key press so pre is not idle, idle past the threshold, then one key press
-    osinput t:x kp:return; ms 300; shot pre
+sc_idle() {             # pointer moves so pre is not idle, idle past the threshold, then pointer moves
+    wiggle; ms 300; shot pre
     ms "${KS_IDLE_MS:-3000}"; shot mid
-    osinput t:x kp:return; ms 500; shot settle
+    # An unfocused kitty schedules no blink wakeup, so user-idle never fires: run idle lanes alone.
+    [ "$(front_pid)" = "$kpid" ] || { echo "idle: kitty $kpid lost focus to another app; run idle lanes alone" >&2; exit 1; }
+    wiggle; ms 500; shot settle
 }
 sc_idle-starfield() { sc_idle; }
 sc_ambient() {          # no input, two shots 300 ms apart
@@ -133,14 +136,15 @@ if [ "$pipeline" != none ]; then
     if [ -f "$pipeline" ]; then
         pipeline="$(cd "$(dirname "$pipeline")" && pwd)/$(basename "$pipeline")"
     else
-        # Not a file: kitty looks for the name in the config dir's shaders/, then in its built-ins.
+        # Not a file: kitty looks for <config>/shaders/<n>.pipeline, then a built-in pipeline; a bare
+        # shader name is <config>/<n>.slang, then a built-in shader (kitty/shaders/slang.py).
         n="${pipeline%.pipeline}" found=''
         builtin="$(dirname "$kitty")/../Resources/kitty/kitty/shaders/custom"
-        conf="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}/shaders"
+        conf="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}"
+        candidates=("$conf/shaders/$n.pipeline" "$builtin/$n.pipeline")
+        [ "$n" = "$pipeline" ] && candidates+=("$conf/$n.slang" "$builtin/$n.slang")
         case "$pipeline" in */*) ;; *)
-            for f in "$builtin/$n.pipeline" "$builtin/$n.slang" "$conf/$n.pipeline" "$conf/$n.slang"; do
-                [ -f "$f" ] && found=1
-            done ;;
+            for f in "${candidates[@]}"; do [ -f "$f" ] && found=1; done ;;
         esac
         [ -n "$found" ] || { echo "no pipeline $pipeline: not a file and not a built-in" >&2; exit 1; }
     fi
@@ -162,22 +166,21 @@ has_aerospace=''; command -v aerospace >/dev/null && has_aerospace=1
 operator_window=''
 [ -n "$has_aerospace" ] && operator_window="$(aerospace list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
 kpid='' vpid='' wid='' locked=''
-lockdir=/tmp/ks-osinput.lock
+lockfile=/tmp/ks-osinput.lock
 lock() {  # host-wide: OS-level input goes to the focused window, which a parallel lane may own
-    local owner age
+    # shlock creates the file atomically and takes it over when its owner pid is dead.
     for _ in $(seq 400); do
-        mkdir "$lockdir" 2>/dev/null && { echo $$ >"$lockdir/pid"; locked=1; return 0; }
-        owner="$(cat "$lockdir/pid" 2>/dev/null || true)"
-        age=$(( $(date +%s) - $(stat -f %m "$lockdir" 2>/dev/null || date +%s) ))
-        # Stale: the owner died, or the lock outlived any input step.
-        if { [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; } || [ "$age" -gt 10 ]; then
-            mv "$lockdir" "$lockdir.$$" 2>/dev/null && rm -rf "$lockdir.$$"; continue
-        fi
+        shlock -p $$ -f "$lockfile" && { locked=1; return 0; }
         sleep 0.05
     done
-    echo "timed out waiting for $lockdir" >&2; exit 1
+    echo "timed out waiting for $lockfile" >&2; exit 1
 }
-unlock() { if [ -n "$locked" ]; then rm -rf "$lockdir"; locked=''; fi; }
+unlock() {
+    [ -n "$locked" ] || return 0
+    locked=''
+    [ "$(cat "$lockfile" 2>/dev/null)" = $$ ] && rm -f "$lockfile"
+    return 0
+}
 cleanup() {
     unlock
     [ -n "$vpid" ] && kill "$vpid" 2>/dev/null || true
@@ -200,7 +203,8 @@ ${shim[@]+"${shim[@]}"} "$kitty" "${opts[@]}" --listen-on "$sock" --title "$lane
 kpid=$!
 
 rc() { "$kitten" @ --to "$sock" "$@"; }
-for _ in $(seq 100); do rc ls >/dev/null 2>&1 && break; sleep 0.1; done
+# Up to 30 s: with a private cache, kitty compiles every shader before it answers.
+for _ in $(seq 300); do rc ls >/dev/null 2>&1 && break; sleep 0.1; done
 rc ls >/dev/null || { echo "kitty did not answer on $sock" >&2; cat "$out/kitty.log" >&2; exit 1; }
 
 found=''
@@ -226,13 +230,17 @@ send() { rc send-text --match "${2:-state:active}" "$1\r"; }
 shot() { screencapture -x -o -l"$wid" "$out/$1.png"; echo "$out/$1.png"; }
 ms() { sleep "$(echo "scale=3; $1/1000" | bc)"; }
 center() { read -r x y w h <<<"$bounds"; echo "$(( x + w / 2 )),$(( y + h / 2 ))"; }
-osinput() {  # cliclick <commands...> into this lane's window, under the lock
+# Pointer input only: it reaches the window under the pointer without focus, which macOS may
+# refuse to hand a lane while another lane's kitty is in front. Lanes must not overlap (KS_POSITION).
+osinput() {  # cliclick <pointer commands...>, under the lock so parallel lanes' moves do not interleave
     lock
-    if [ -n "$has_aerospace" ]; then aerospace focus --window-id "$wid"
-    else rc focus-window --match recent:0 >/dev/null; fi  # activates kitty's OS window
-    ms 100
     cliclick "$@"
     unlock
+}
+front_pid() { lsappinfo info -only pid "$(lsappinfo front)" | sed -n 's/.*pid = \([0-9]*\).*/\1/p'; }
+wiggle() {  # two pointer moves inside the window: kitty counts mouse movement as user activity
+    local p; p="$(center)"
+    osinput "m:$p" "m:$(( ${p%,*} + 20 )),${p#*,}"
 }
 # Setup steps run once, so KS_VIDEO's reruns do not add a window each pass.
 have_split='' have_tab=''

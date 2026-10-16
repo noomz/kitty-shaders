@@ -15,8 +15,12 @@ for f in "$src"/*.slang "$src"/*.pipeline; do
         continue
     fi
     if [ -L "$target" ]; then
-        case "$(readlink "$target")" in
-            "$src"/*) ;;
+        # Compare physical paths, so /tmp vs /private/tmp, relative links and ../ tricks resolve.
+        link="$(readlink "$target")"
+        case "$link" in /*) ;; *) link="$dest/$link" ;; esac
+        linkdir="$(cd "$(dirname "$link")" 2>/dev/null && pwd -P || true)"
+        case "$linkdir" in
+            "$(cd "$src" && pwd -P)") ;;
             *)
                 echo "refusing to overwrite foreign symlink: $target" >&2
                 status=1

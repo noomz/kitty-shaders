@@ -21,7 +21,8 @@ Paths are in your kitty source checkout.
 Touch only these files, in your own worktree, on your branch `ks-<n>-<name>`:
 
 - `shaders/<name>.slang`
-- `shaders/<name>.pipeline`, and `shaders/<name>-<preset>.pipeline` for each preset your row names
+- `shaders/<name>.pipeline`, and one pipeline per preset, named as your row lists it (for
+  example `shaders/cursor-trail-nyan-ribbon.pipeline`)
 
 Do not edit `README.md`, `tools/`, `docs/`, `previews/` or `LICENSE`. If you think one of them
 must change, say so in your report.
@@ -51,7 +52,8 @@ builds the README catalog from it and rejects a header that breaks these rules.
   visual bell is on. A `user-idle` shader needs `cursor_stop_blinking_after` above 0 (the idle
   threshold; kitty's default is 15 seconds), so name the value your row assumes. Older kitty
   builds fire it late or not at all when `cursor_blink_interval` is 0, so the harness keeps
-  blinking on for `idle*` scenarios. Leave it out when the shader needs nothing.
+  blinking on for `idle*` scenarios. A shader fired by a user event needs its key mapping, for
+  example `map ctrl+shift+f12 shader_event focus-mode`. Leave it out when the shader needs nothing.
 - `Option` is one line per tunable: name, type, default, and what it changes.
 - `Source` is the credit from your row, as written there.
 
@@ -90,20 +92,29 @@ effect, measured against kitty with no shader.
 
 A toggle group (`animation_toggle`) is the exception. It has no `animation_start` and no
 `animation_stop`: it stays on until the second toggle, and an `animation_stop` would end it early.
+If the toggled look does not move (focus-mode's grayscale), add `animation_step 0`, so kitty
+redraws only when content changes instead of every 50 ms.
 
-An ambient shader (always on, such as snow, slow-gradient, vhs, dither or phosphor) has no end,
-so it cannot stop. Its perf budget is at most 8 CPU points over kitty with no shader.
+An idle shader (`animation_start user-idle`, `animation_stop user-activity`) runs for as long as
+the user is idle. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15"`, so the idle
+threshold falls after the 10-second measurement and the rule measures that the effect stopped.
+
+An ambient shader (always on, such as snow, slow-gradient, vhs, dither or phosphor) has no
+`animation_start` or `animation_toggle`, so it runs on every frame step. Its perf budget is at
+most 8 CPU points over kitty with no shader. Use `animation_step 0` for a static look (dither-1bit)
+and a step longer than 50 ms for a slow one (slow-gradient).
 
 ## Before you report
 
 Run this in your worktree and keep the output:
 
 ```sh
-PATH=<dir of slangc>:$PATH <kitty-bundle>/Contents/MacOS/kitty +launch tools/check.py shaders/<name>*.pipeline
+~/.cache/kitty-shaders/kitty.app/Contents/MacOS/kitty +launch tools/check.py shaders/<name>*.pipeline
 ```
 
-`<kitty-bundle>` is a kitty build whose `shaders/` match its Python; see `tools/mkbundle.sh`.
-`slangc` must be on `PATH`.
+This command replaces the bare `kitty +launch tools/check.py` in your row: a bare `kitty` can
+be an installed build whose `shaders/` do not match its Python. The bundle comes from
+`tools/mkbundle.sh` and carries its own `slangc`.
 
 Every line must read `PASS`. It compiles with kitty's own Slang build, warnings as errors.
 Commit your files on your branch, then report:
