@@ -12,10 +12,10 @@ ROOT = Path(__file__).resolve().parent.parent
 START, END = '<!-- catalog:start -->', '<!-- catalog:end -->'
 SINGLE = ('Name', 'Look', 'Source')
 REPEATED = ('Requires', 'Option')
-HEADER_LINE = re.compile(r'^// (%s): (\S.*?)\s*$' % '|'.join(SINGLE + REPEATED))
+HEADER_LINE = re.compile(r'^// (%s): (\S.*?)[ \t]*$' % '|'.join(SINGLE + REPEATED))
 # Every other line before `import` must be one of these: the header is a fixed grammar, so a
 # near-miss key or a stray note is an error instead of a silently dropped line.
-OTHER_LINES = re.compile(r'^(|#language slang \d+|//|// Copyright \(C\) \d{4} kitty-shaders contributors|'
+OTHER_LINES = re.compile(r'^(|#language slang [0-9]+|//|// Copyright \(C\) [0-9]{4} kitty-shaders contributors|'
                          r'// Distributed under terms of the GPLv3 license\.)$')
 
 
@@ -33,7 +33,7 @@ def parse_header(path: Path) -> dict:
     for line in lines[:end]:
         if m := HEADER_LINE.match(line):
             fields[m.group(1)].append(m.group(2))
-        elif not OTHER_LINES.match(line.rstrip()):
+        elif not OTHER_LINES.match(line.rstrip(" \t")):
             malformed.append(f'unexpected line before import: {line!r} (header lines are '
                              f'"// <{"|".join(SINGLE + REPEATED)}>: value"; move notes below the import line)')
     problems = malformed + [f'{k} must appear exactly once' for k in SINGLE if len(fields[k]) != 1]
@@ -78,6 +78,9 @@ def render() -> str:
 
 
 def main(args: list[str]) -> int:
+    if args not in ([], ['--check']):
+        print('usage: tools/catalog.py [--check]', file=sys.stderr)
+        return 2
     readme = ROOT / 'README.md'
     text = readme.read_text()
     if START not in text or END not in text:
@@ -94,9 +97,6 @@ def main(args: list[str]) -> int:
             print('README.md catalog is out of date: run tools/catalog.py', file=sys.stderr)
             return 1
         return 0
-    if args:
-        print('usage: tools/catalog.py [--check]', file=sys.stderr)
-        return 2
     readme.write_text(new)
     return 0
 
