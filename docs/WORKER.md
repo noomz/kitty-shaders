@@ -63,6 +63,9 @@ means your header parsed; any other message names what is wrong with it.
   prefix, as in `animation_toggle user:focus-mode`. Leave it out when the shader needs nothing.
 - `Option` is one line per tunable: name, type, default, and what it changes.
 - `Source` is the credit from your row, as written there.
+- Before `import`, only these five keys may use the `// Word: value` form, spelled exactly as
+  above with one space after `//`. `tools/catalog.py` rejects any other `// Word:` line there
+  (`// Options:`, `// Note:`), so keep notes after the `import` line or write them without a colon.
 
 ## Options
 
@@ -105,6 +108,11 @@ moving after its event (sparks that fall, a ring that bursts after the cursor la
 use a duration instead, `animation_stop <ms>`, with `animation_step 16` for smooth motion, as
 `cursor-trail-pixiedust.pipeline` does. A new start event restarts the timer.
 
+kitty uses a shader's `pointer_map()` only for a group that covers the whole screen, writes the
+default output and stays on until an event turns it off (`group_moves_content` in
+`kitty/shaders/slang.py`). In a group with a duration it has no effect, so a short shake or warp
+does not need one.
+
 Focus moves between panes fire `window-focus-in` and `window-focus-out` in the same tick, and a
 `window-focus-out` or `os-window-focus-out` stop blocks a start in that tick (for other events
 the start wins). So a group
@@ -137,8 +145,12 @@ kitty's rules for named textures, from `kitty/shaders.c` and `kitty/shaders/slan
   screen and writes nothing. Follow a writer with `attach` groups, which are active whenever the
   group before them is, as kitty's `northern-lights.pipeline` does.
 - An `attach` group's own `animation_step` counts toward kitty's redraw rate, and it defaults to
-  50 ms. After an `animation_step 0` writer, give the attach group `animation_step 0` too, or
-  kitty redraws at 20 fps forever and the perf lane fails.
+  50 ms. Give each attach group the same `animation_step` as its writer: after an
+  `animation_step 0` writer, a default attach group redraws at 20 fps for as long as the writer
+  is active, and the perf lane fails.
+- A named texture keeps its last frame between activations (kitty recreates it only on resize).
+  An effect that restarts (sparks on the next jump) must fade its history to zero before its
+  stop, or the old frame shows again on the next start.
 - A group with `animation_start` is inactive before its event, so it cannot record the frames
   before it.
 

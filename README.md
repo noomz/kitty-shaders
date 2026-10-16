@@ -13,8 +13,8 @@ git clone <this repo> ~/kitty-shaders
 ~/kitty-shaders/tools/install.sh
 ```
 
-`install.sh` symlinks every `.slang` and `.pipeline` file in `shaders/` into `~/.config/kitty/shaders/`. It is safe to
-rerun. It does not replace a regular file of the same name; move your own file first.
+`install.sh` symlinks every `.slang` and `.pipeline` file in `shaders/` into `~/.config/kitty/shaders/`
+(or `$KITTY_CONFIG_DIRECTORY/shaders/`, or `$XDG_CONFIG_HOME/kitty/shaders/`). It is safe to rerun. It does not replace a regular file of the same name; move your own file first.
 
 Then name a pipeline in `kitty.conf` and reload the config:
 

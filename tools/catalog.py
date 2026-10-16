@@ -13,8 +13,11 @@ START, END = '<!-- catalog:start -->', '<!-- catalog:end -->'
 SINGLE = ('Name', 'Look', 'Source')
 REPEATED = ('Requires', 'Option')
 HEADER_LINE = re.compile(r'^//\s*(%s):\s*(.+?)\s*$' % '|'.join(SINGLE + REPEATED))
-# A line that starts with a key but does not parse, so it is reported instead of dropped.
-KEY_LINE = re.compile(r'^//\s*(%s)\b' % '|'.join(SINGLE + REPEATED), re.IGNORECASE)
+# Lines that are not a header line but look like one are reported instead of dropped: any
+# "// Word: value" line with another key ("Options:", "Required:"), and any line that starts with a
+# key word, in any case, with any indent or number of slashes.
+KEY_VALUE_LINE = re.compile(r'^\s*/{2,}\s*[A-Za-z][\w-]*\s*:')
+KEY_LINE = re.compile(r'^\s*/{2,}\s*(%s)' % '|'.join(SINGLE + REPEATED), re.IGNORECASE)
 
 
 def parse_header(path: Path) -> dict:
@@ -25,8 +28,8 @@ def parse_header(path: Path) -> dict:
             break
         if m := HEADER_LINE.match(line):
             fields[m.group(1)].append(m.group(2))
-        elif KEY_LINE.match(line):
-            malformed.append(f'malformed header line {line!r} (want "// Key: value")')
+        elif KEY_VALUE_LINE.match(line) or KEY_LINE.match(line):
+            malformed.append(f'malformed header line {line!r} (want "// <{"|".join(SINGLE + REPEATED)}>: value")')
     problems = malformed + [f'{k} must appear exactly once' for k in SINGLE if len(fields[k]) != 1]
     if fields['Name'] and fields['Name'][0] != path.stem:
         problems.append(f'Name {fields["Name"][0]!r} does not match the file name {path.stem!r}')
