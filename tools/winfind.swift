@@ -24,10 +24,13 @@ if args.count == 3, args[1] == "--at" {
     guard p.count == 2 else { usage() }
     // Ask Accessibility, which hit-tests like event routing: CGWindowList cannot tell click-through
     // overlays (screencaptureui keeps a full-screen one) from windows that take the click.
+    guard AXIsProcessTrusted() else {
+        FileHandle.standardError.write("winfind: not trusted for Accessibility\n".data(using: .utf8)!)
+        exit(3)
+    }
     var el: AXUIElement?
     var pid: pid_t = 0
-    guard AXIsProcessTrusted(),
-          AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p[0]), Float(p[1]), &el) == .success,
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p[0]), Float(p[1]), &el) == .success,
           let el, AXUIElementGetPid(el, &pid) == .success else { exit(1) }
     print(pid)
     exit(0)

@@ -89,10 +89,11 @@ A preset is another pipeline with different `var` values.
 
 ## Event shaders stop
 
-A shader that reacts to an event (cursor move, click, bell, tab change, user event, idle) must
-stop animating when its effect ends: give its group an `animation_stop` and let the effect reach
-zero by then. Focus, toggle, idle and ambient shaders follow the rules below instead. The perf lane fails a shader whose kitty keeps using CPU after the
-effect, measured against kitty with no shader.
+A shader that reacts to a cursor move, click, bell or tab change must stop animating when its
+effect ends: give its group an `animation_stop` and let the effect reach zero by then. Focus,
+toggle (user event), idle and ambient shaders follow the rules below instead. The perf lane
+fails a shader whose kitty keeps using CPU after the effect, measured against kitty with no
+shader.
 
 A stop event ends the group at once: kitty does not draw it after that. When the effect keeps
 moving after its event (sparks that fall, a ring that bursts after the cursor lands, a fade),
@@ -100,7 +101,8 @@ use a duration instead, `animation_stop <ms>`, with `animation_step 16` for smoo
 `cursor-trail-pixiedust.pipeline` does. A new start event restarts the timer.
 
 Focus moves between panes fire `window-focus-in` and `window-focus-out` in the same tick, and a
-`window-focus-out` stop blocks a start in that tick (for other events the start wins). So a group
+`window-focus-out` or `os-window-focus-out` stop blocks a start in that tick (for other events
+the start wins). So a group
 with `animation_start window-focus-in` and `animation_stop window-focus-out` runs at most until
 the first pane switch. Build a focus shader from two groups:
 
@@ -109,13 +111,29 @@ the first pane switch. Build a focus shader from two groups:
 - an eased change, if your row asks for one: `animation_start window-focus-in`,
   `animation_stop <ms>`, `animation_step 16`.
 
+## Several groups, one shader
+
+Groups run in order, and each group draws over the output of the one before. So in the focus
+shape the eased group must add only the change, not repeat the steady dim, or the dim doubles
+during the ease and pops back at the end.
+
+A shader that needs several groups (a `textures ... persist` history for sparks, tab-slide or
+phosphor) still uses one `.slang` file: every group names it in `shaders`, and the shader
+branches on `t.group` (the group's index, in `types.slang`) or on a per-group `var int PASS`.
+kitty forbids a group sampling its own output texture and forbids the last group writing a
+named texture. A group with `animation_start` is inactive before its event, so it cannot record
+what came before it: tab-slide's previous-tab frame needs an always-on `animation_step 0` group
+that writes `persist` on every redraw.
+
 A toggle group (`animation_toggle`) is the exception. It has no `animation_start` and no
 `animation_stop`: it stays on until the second toggle, and an `animation_stop` would end it early.
 If the toggled look does not move (focus-mode's grayscale), add `animation_step 0`, so kitty
 redraws only when content changes instead of every 50 ms.
 
 An idle shader (`animation_start user-idle`, `animation_stop user-activity`) runs for as long as
-the user is idle. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15" KS_IDLE_MS=16000`:
+the user is idle. With no duration in `animation_stop`, `animation_progress` stays 0, so a fade-in
+cannot use it: add a duration (`animation_stop user-activity|<ms>`, which also ends the effect
+after that time) or fade by something other than `animation_progress`. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15" KS_IDLE_MS=16000`:
 the shader fires at 15 s, the scenario's last pointer move ends it, and the 10-second measurement
 ends before the next 15-second threshold, so the rule measures that the effect stopped.
 

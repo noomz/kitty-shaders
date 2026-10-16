@@ -18,8 +18,9 @@
 #                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
 #   KS_IDLE_MS      idle* scenarios: how long to idle before the mid shot (default 3000)
 #   KS_POSITION     window position as XxY, e.g. 0x400; parallel lanes need non-overlapping windows
-#                   (640x360 apart), because kitty does not render a covered window and pointer input
-#                   goes to the top window. idle* scenarios need their kitty in front
+#                   (0x0 and 0x400: macOS pushes a window at y=0 below the menu bar), because
+#                   kitty does not render a covered window and pointer input goes to the top
+#                   window. idle* scenarios need their kitty in front
 #                   throughout, so they run alone, never beside another lane.
 #   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1).
 #                   Without AeroSpace (the tart VM) the window stays where macOS puts it.
@@ -37,10 +38,13 @@ kitty="${KS_KITTY:-$cache/kitty.app/Contents/MacOS/kitty}"
 kitten="$(dirname "$kitty")/kitten"
 [ -x "$kitty" ] || { echo "no kitty at $kitty, run tools/mkbundle.sh" >&2; exit 1; }
 winfind="$cache/winfind"
-# The guest has no Swift toolchain (its swiftc only opens an install dialog): keep the shipped binary.
+# Rebuild when winfind.swift is newer. The guest has no Swift toolchain (its swiftc only opens an install
+# dialog): there a stale binary is an error, fixed by rerunning tools/vminstall.sh on the host.
 if ! [ "$winfind" -nt "$here/winfind.swift" ]; then
-    if xcode-select -p >/dev/null 2>&1; then swiftc -O -o "$winfind" "$here/winfind.swift"
-    elif ! [ -x "$winfind" ]; then echo "no $winfind and no swiftc, run tools/vminstall.sh" >&2; exit 1; fi
+    if xcode-select -p >/dev/null 2>&1; then
+        # Build beside it and rename, so a parallel lane never runs a half-written binary.
+        swiftc -O -o "$winfind.$$" "$here/winfind.swift" && mv "$winfind.$$" "$winfind"
+    else echo "$winfind is missing or older than winfind.swift: run tools/vminstall.sh on the host" >&2; exit 1; fi
 fi
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$out"
