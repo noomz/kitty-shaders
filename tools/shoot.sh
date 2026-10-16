@@ -74,7 +74,7 @@ sc_cursor-trail-sonic-boom() {  # 1-column move, then a 40-column jump
 }
 sc_click() {            # left click at the window center
     ms 300; shot pre
-    osinput "c:$(center)"; ms 100; shot mid
+    osinput "c:$(abs "$(center)")"; ms 100; shot mid
     ms 1500; shot settle
 }
 sc_click-sonar() { sc_click; }
@@ -232,8 +232,12 @@ send() { rc send-text --match "${2:-state:active}" "$1\r"; }
 shot() { screencapture -x -o -l"$wid" "$out/$1.png"; echo "$out/$1.png"; }
 ms() { sleep "$(echo "scale=3; $1/1000" | bc)"; }
 center() { read -r x y w h <<<"$bounds"; echo "$(( x + w / 2 )),$(( y + h / 2 ))"; }
-# Pointer input only: it reaches the window under the pointer without focus, which macOS may
-# refuse to hand a lane while another lane's kitty is in front. Lanes must not overlap (KS_POSITION).
+# cliclick reads a leading - as a relative move; = makes a negative coordinate (a display left of or
+# above the main one) absolute.
+abs() { echo "=${1%,*},=${1#*,}"; }
+# Pointer input only: in the guest it reaches the window under the pointer without focus, which macOS
+# may refuse to hand a lane while another lane's kitty is in front. On the host AeroSpace focuses first.
+# Lanes must not overlap (KS_POSITION).
 osinput() {  # cliclick <pointer commands...>, under the lock so parallel lanes' moves do not interleave
     lock
     [ -n "$has_aerospace" ] && aerospace focus --window-id "$wid"
@@ -247,7 +251,7 @@ osinput() {  # cliclick <pointer commands...>, under the lock so parallel lanes'
 front_pid() { lsappinfo info -only pid "$(lsappinfo front)" | sed -n 's/.*pid = \([0-9]*\).*/\1/p'; }
 wiggle() {  # two pointer moves inside the window: kitty counts mouse movement as user activity
     local p; p="$(center)"
-    osinput "m:$p" "m:$(( ${p%,*} + 20 )),${p#*,}"
+    osinput "m:$(abs "$p")" "m:$(abs "$(( ${p%,*} + 20 )),${p#*,}")"
 }
 # Setup steps run once, so KS_VIDEO's reruns do not add a window each pass.
 have_split='' have_tab=''

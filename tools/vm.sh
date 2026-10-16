@@ -7,5 +7,6 @@
 set -eu
 vm="${KS_VM_NAME:-mac_jr}"
 ip="$(tart ip "$vm")"
-exec sshpass -p "${KS_VM_PASSWORD:-admin}" ssh -q -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.cache/kitty-shaders/known_hosts" \
+# ControlMaster off: a shared ~/.ssh/config mux socket would ignore these options, or be stale.
+exec sshpass -p "${KS_VM_PASSWORD:-admin}" ssh -q -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.cache/kitty-shaders/known_hosts" \
     "${KS_VM_USER:-admin}@$ip" "$@"

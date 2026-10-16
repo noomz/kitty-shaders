@@ -50,10 +50,12 @@ builds the README catalog from it and rejects a header that breaks these rules.
 - `Requires` is one line per `kitty.conf` line the shader needs, for example
   `visual_bell_duration 0.5` for a bell shader, since kitty fires `bell-in-window` only when the
   visual bell is on. A `user-idle` shader needs `cursor_stop_blinking_after` above 0 (the idle
-  threshold; kitty's default is 15 seconds), so name the value your row assumes. Older kitty
-  builds fire it late or not at all when `cursor_blink_interval` is 0, so the harness keeps
-  blinking on for `idle*` scenarios. A shader fired by a user event needs its key mapping, for
-  example `map ctrl+shift+f12 shader_event focus-mode`. Leave it out when the shader needs nothing.
+  threshold; kitty's default is 15 seconds), so name the value your row assumes. It also needs
+  `cursor_blink_interval` above 0, for example `cursor_blink_interval 0.5`: with blinking off,
+  kitty schedules no wakeup for the threshold while the shader is inactive, so `user-idle` fires
+  late or never. A shader fired by a user event needs its key mapping, for
+  example `map ctrl+shift+f12 shader_event focus-mode`; the pipeline names it with the `user:`
+  prefix, as in `animation_toggle user:focus-mode`. Leave it out when the shader needs nothing.
 - `Option` is one line per tunable: name, type, default, and what it changes.
 - `Source` is the credit from your row, as written there.
 
@@ -78,7 +80,8 @@ static const float TAIL_LENGTH = 0.4;
 ```
 
 kitty replaces only those declarations. A `var` with no matching `static const` is silently
-ignored, and `tools/check.py` does not catch it, so check each name by eye. See `MODE` in
+ignored, and so is a `var` whose type differs from the const's; `tools/check.py` catches
+neither, so check each name and type by eye. See `MODE` in
 `cursor-trail-particles.slang` and `var int MODE 2` in `cursor-trail-pixiedust.pipeline`.
 
 A preset is another pipeline with different `var` values.
@@ -89,6 +92,17 @@ A shader that reacts to an event (cursor move, click, bell, tab change, focus, u
 idle) must stop animating when its effect ends: give its group an `animation_stop` and let the
 effect reach zero by then. The perf lane fails a shader whose kitty keeps using CPU after the
 effect, measured against kitty with no shader.
+
+A stop event ends the group at once: kitty does not draw it after that. When the effect keeps
+moving after its event (sparks that fall, a ring that bursts after the cursor lands, a fade),
+use a duration instead, `animation_stop <ms>`, with `animation_step 16` for smooth motion, as
+`cursor-trail-pixiedust.pipeline` does. A new start event restarts the timer.
+
+Focus moves between panes fire `window-focus-in` and `window-focus-out` in the same tick, and a
+stop event in a tick blocks a start in that tick. So a group with `animation_start
+window-focus-in` and `animation_stop window-focus-out` never runs. For a steady focus look, use
+one always-on group with `animation_step 0`, as `dim-inactive-windows.pipeline` does; for a
+short effect on focus change, start on `window-focus-in` and stop after a duration.
 
 A toggle group (`animation_toggle`) is the exception. It has no `animation_start` and no
 `animation_stop`: it stays on until the second toggle, and an `animation_stop` would end it early.

@@ -33,7 +33,7 @@ lum() {  # mean brightness 0..1 of a PNG, from a 64-pixel BMP made by sips
 run() {  # <scenario> <pipeline|none> [tag] [control tag]
     local sc=$1 pl=$2 tag=${3:-$1} ctl=${4:-} st tmp=$(mktemp -d /tmp/trigger-$1.XXXXXX)
     local start=$(perl -MTime::HiRes=time -e 'print time')
-    if tools/shoot.sh "$pl" "$sc" "$tmp/out" >/dev/null 2>"$tmp/err"; then st=ok; else st="FAIL $(/usr/bin/grep -m1 -iE 'error|fail|no ' "$tmp/err")"; fi
+    if tools/shoot.sh "$pl" "$sc" "$tmp/out" >/dev/null 2>"$tmp/err"; then st=ok; else st="FAIL $(/usr/bin/grep -m1 -iE 'error|fail|no |not |lost ' "$tmp/err")"; fi
     local pre=$(lum "$tmp/out/pre.png" 2>/dev/null) mid=$(lum "$tmp/out/mid.png" 2>/dev/null)
     mids[$tag]=$mid
     # The reference is the brighter of pre and the control's mid, so a window inverted from the
