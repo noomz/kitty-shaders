@@ -13,8 +13,10 @@ Paths are in your kitty source checkout.
 - `kitty/shaders/custom/types.slang`: the inputs your shader gets.
 - `kitty/shaders/custom/cursor-trail-particles.slang` and
   `kitty/shaders/custom/cursor-trail-pixiedust.pipeline`: the `var` option pattern.
-- The built-in shader nearest to yours, if your row names one (for example `tab-change.slang`
-  or `focus-highlight.slang`).
+- The built-in shader nearest to yours: `tab-change.slang` for tab-slide, `focus-highlight.slang`
+  and `dim-inactive-windows.pipeline` for focus-vignette and focus-mode, `pond-ripple` for
+  click-sonar, `northern-lights.pipeline` for any shader that keeps a `persist` history, and any
+  other your row names.
 
 ## File fence
 
@@ -116,7 +118,8 @@ the first pane switch. Build a focus shader from two groups:
 
 ## Several groups, one shader
 
-Groups run in order, and each group draws over the output of the one before. So in the focus
+Groups run in order. A group with the default output draws over the output of the one before;
+a group that writes a named texture leaves the frame unchanged for the next group. So in the focus
 shape the eased group must add only the change, not repeat the steady dim, or the dim doubles
 during the ease and pops back at the end.
 
@@ -133,6 +136,9 @@ kitty's rules for named textures, from `kitty/shaders.c` and `kitty/shaders/slan
   says. A texture writer followed only by groups that are inactive at that moment draws to the
   screen and writes nothing. Follow a writer with `attach` groups, which are active whenever the
   group before them is, as kitty's `northern-lights.pipeline` does.
+- An `attach` group's own `animation_step` counts toward kitty's redraw rate, and it defaults to
+  50 ms. After an `animation_step 0` writer, give the attach group `animation_step 0` too, or
+  kitty redraws at 20 fps forever and the perf lane fails.
 - A group with `animation_start` is inactive before its event, so it cannot record the frames
   before it.
 

@@ -13,16 +13,21 @@ START, END = '<!-- catalog:start -->', '<!-- catalog:end -->'
 SINGLE = ('Name', 'Look', 'Source')
 REPEATED = ('Requires', 'Option')
 HEADER_LINE = re.compile(r'^//\s*(%s):\s*(.+?)\s*$' % '|'.join(SINGLE + REPEATED))
+# A line that starts with a key but does not parse, so it is reported instead of dropped.
+KEY_LINE = re.compile(r'^//\s*(%s)\b' % '|'.join(SINGLE + REPEATED), re.IGNORECASE)
 
 
 def parse_header(path: Path) -> dict:
     fields: dict = {k: [] for k in SINGLE + REPEATED}
+    malformed = []
     for line in path.read_text().splitlines():
         if line.startswith('import '):
             break
         if m := HEADER_LINE.match(line):
             fields[m.group(1)].append(m.group(2))
-    problems = [f'{k} must appear exactly once' for k in SINGLE if len(fields[k]) != 1]
+        elif KEY_LINE.match(line):
+            malformed.append(f'malformed header line {line!r} (want "// Key: value")')
+    problems = malformed + [f'{k} must appear exactly once' for k in SINGLE if len(fields[k]) != 1]
     if fields['Name'] and fields['Name'][0] != path.stem:
         problems.append(f'Name {fields["Name"][0]!r} does not match the file name {path.stem!r}')
     if problems:
