@@ -16,8 +16,10 @@
 #   KS_KITTY        kitty binary (default: the private bundle made by tools/mkbundle.sh)
 #   KS_VM           set to 1 in the tart guest: kitty starts with ~/ks/glshim.dylib inserted (see tools/glshim.c),
 #                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
-#   KS_POSITION     window position as XxY, e.g. 0x400; give each parallel lane its own, because kitty
-#                   does not render a covered window. idle* scenarios need their kitty in front
+#   KS_IDLE_MS      idle* scenarios: how long to idle before the mid shot (default 3000)
+#   KS_POSITION     window position as XxY, e.g. 0x400; parallel lanes need non-overlapping windows
+#                   (640x360 apart), because kitty does not render a covered window and pointer input
+#                   goes to the top window. idle* scenarios need their kitty in front
 #                   throughout, so they run alone, never beside another lane.
 #   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1).
 #                   Without AeroSpace (the tart VM) the window stays where macOS puts it.
@@ -234,6 +236,11 @@ center() { read -r x y w h <<<"$bounds"; echo "$(( x + w / 2 )),$(( y + h / 2 ))
 # refuse to hand a lane while another lane's kitty is in front. Lanes must not overlap (KS_POSITION).
 osinput() {  # cliclick <pointer commands...>, under the lock so parallel lanes' moves do not interleave
     lock
+    [ -n "$has_aerospace" ] && aerospace focus --window-id "$wid"
+    # Every pointer command lands near the window center: refuse unless this kitty is on top there,
+    # so a covered lane never clicks another lane or the operator's own app.
+    local top; top="$("$winfind" --at "$(center)" || true)"
+    [ "$top" = "$kpid" ] || { echo "kitty $kpid is not the top window at $(center) (top: $top)" >&2; exit 1; }
     cliclick "$@"
     unlock
 }

@@ -96,8 +96,9 @@ If the toggled look does not move (focus-mode's grayscale), add `animation_step 
 redraws only when content changes instead of every 50 ms.
 
 An idle shader (`animation_start user-idle`, `animation_stop user-activity`) runs for as long as
-the user is idle. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15"`, so the idle
-threshold falls after the 10-second measurement and the rule measures that the effect stopped.
+the user is idle. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15" KS_IDLE_MS=16000`:
+the shader fires at 15 s, the scenario's last pointer move ends it, and the 10-second measurement
+ends before the next 15-second threshold, so the rule measures that the effect stopped.
 
 An ambient shader (always on, such as snow, slow-gradient, vhs, dither or phosphor) has no
 `animation_start` or `animation_toggle`, so it runs on every frame step. Its perf budget is at
@@ -114,7 +115,8 @@ Run this in your worktree and keep the output:
 
 This command replaces the bare `kitty +launch tools/check.py` in your row: a bare `kitty` can
 be an installed build whose `shaders/` do not match its Python. The bundle comes from
-`tools/mkbundle.sh` and carries its own `slangc`.
+`tools/mkbundle.sh`. kitty runs `$SLANGC` or the `slangc` on `PATH`, which must be the version in
+the bundle's `Contents/Resources/kitty/shaders/slangc.version`.
 
 Every line must read `PASS`. It compiles with kitty's own Slang build, warnings as errors.
 Commit your files on your branch, then report:
