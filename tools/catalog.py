@@ -15,16 +15,21 @@ REPEATED = ('Requires', 'Option')
 HEADER_LINE = re.compile(r'^// (%s): (\S.*?)\s*$' % '|'.join(SINGLE + REPEATED))
 # Every other line before `import` must be one of these: the header is a fixed grammar, so a
 # near-miss key or a stray note is an error instead of a silently dropped line.
-OTHER_LINES = re.compile(r'^($|#language |//$|// Copyright |// Distributed under )')
+OTHER_LINES = re.compile(r'^(|#language slang \d+|//|// Copyright \(C\) \d{4} kitty-shaders contributors|'
+                         r'// Distributed under terms of the GPLv3 license\.)$')
 
 
 def parse_header(path: Path) -> dict:
     fields: dict = {k: [] for k in SINGLE + REPEATED}
     malformed = []
-    lines = path.read_text(encoding='utf-8-sig').splitlines()
+    try:
+        text = path.read_text(encoding='utf-8-sig')
+    except UnicodeDecodeError as e:
+        raise ValueError(f'{path.relative_to(ROOT)}: not UTF-8 ({e})') from None
+    lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
     end = next((i for i, line in enumerate(lines) if line.startswith('import ')), None)
     if end is None:
-        raise ValueError(f'{path.relative_to(ROOT)}: no "import" line ends the header')
+        raise ValueError(f'{path.relative_to(ROOT)}: no line starting with "import " (at column 0) ends the header')
     for line in lines[:end]:
         if m := HEADER_LINE.match(line):
             fields[m.group(1)].append(m.group(2))
