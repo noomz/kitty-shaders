@@ -11,10 +11,7 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 cache="$HOME/.cache/kitty-shaders"
 [ -d "$cache/kitty.app" ] || { echo "no $cache/kitty.app, run tools/mkbundle.sh" >&2; exit 1; }
-if ! [ "$cache/winfind" -nt "$here/winfind.swift" ]; then
-    if xcode-select -p >/dev/null 2>&1; then swiftc -O -o "$cache/winfind" "$here/winfind.swift"
-    elif ! [ -x "$cache/winfind" ]; then echo "no $cache/winfind and no swiftc" >&2; exit 1; fi
-fi
+"$here/winfind-build.sh" "$cache/winfind"
 [ "$cache/glshim.dylib" -nt "$here/glshim.c" ] || clang -dynamiclib -framework IOKit -framework CoreFoundation -o "$cache/glshim.dylib" "$here/glshim.c"
 # Tar into a file first: sh has no pipefail, so a failed tar in a pipe would go unnoticed.
 tarball="$(mktemp -t ks-vminstall)"

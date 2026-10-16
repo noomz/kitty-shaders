@@ -38,14 +38,7 @@ kitty="${KS_KITTY:-$cache/kitty.app/Contents/MacOS/kitty}"
 kitten="$(dirname "$kitty")/kitten"
 [ -x "$kitty" ] || { echo "no kitty at $kitty, run tools/mkbundle.sh" >&2; exit 1; }
 winfind="$cache/winfind"
-# Rebuild when winfind.swift is newer. The guest has no Swift toolchain (its swiftc only opens an install
-# dialog): there a stale binary is an error, fixed by rerunning tools/vminstall.sh on the host.
-if ! [ "$winfind" -nt "$here/winfind.swift" ]; then
-    if xcode-select -p >/dev/null 2>&1; then
-        # Build beside it and rename, so a parallel lane never runs a half-written binary.
-        swiftc -O -o "$winfind.$$" "$here/winfind.swift" && mv "$winfind.$$" "$winfind"
-    else echo "$winfind is missing or older than winfind.swift: run tools/vminstall.sh on the host" >&2; exit 1; fi
-fi
+"$here/winfind-build.sh" "$winfind"
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"

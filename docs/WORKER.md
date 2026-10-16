@@ -30,7 +30,10 @@ must change, say so in your report.
 ## Header comment
 
 Start `shaders/<name>.slang` with this header, before the `import` line. `tools/catalog.py`
-builds the README catalog from it and rejects a header that breaks these rules.
+builds the README catalog from it and rejects a header that breaks these rules. To check your
+header without editing `README.md`, run `tools/catalog.py --check`: on your branch it always
+exits 1, and the message tells you which case you are in. `README.md catalog is out of date`
+means your header parsed; any other message names what is wrong with it.
 
 ```
 #language slang 2026
@@ -120,20 +123,35 @@ during the ease and pops back at the end.
 A shader that needs several groups (a `textures ... persist` history for sparks, tab-slide or
 phosphor) still uses one `.slang` file: every group names it in `shaders`, and the shader
 branches on `t.group` (the group's index, in `types.slang`) or on a per-group `var int PASS`.
-kitty forbids a group sampling its own output texture and forbids the last group writing a
-named texture. A group with `animation_start` is inactive before its event, so it cannot record
-what came before it: tab-slide's previous-tab frame needs an always-on `animation_step 0` group
-that writes `persist` on every redraw.
+kitty's rules for named textures, from `kitty/shaders.c` and `kitty/shaders/slang.py`:
 
-A toggle group (`animation_toggle`) is the exception. It has no `animation_start` and no
+- Declare every named texture on the top-level `textures` line. `tools/check.py` does not catch
+  a missing one.
+- The last group in the pipeline cannot write a named texture (`check.py` fails it).
+- A group that samples its own output texture silently reads the backbuffer instead.
+- In each frame, the last *active* group draws to the screen, whatever its `output_texture`
+  says. A texture writer followed only by groups that are inactive at that moment draws to the
+  screen and writes nothing. Follow a writer with `attach` groups, which are active whenever the
+  group before them is, as kitty's `northern-lights.pipeline` does.
+- A group with `animation_start` is inactive before its event, so it cannot record the frames
+  before it.
+
+This brief prescribes no multi-group shape: design yours from these rules and kitty's built-in
+pipelines, and say in your report how its groups order their reads and writes. The root's live
+lane proves it.
+
+## Toggle, idle and ambient shaders
+
+A toggle group (`animation_toggle`) is an exception to the stop rule. It has no `animation_start` and no
 `animation_stop`: it stays on until the second toggle, and an `animation_stop` would end it early.
 If the toggled look does not move (focus-mode's grayscale), add `animation_step 0`, so kitty
 redraws only when content changes instead of every 50 ms.
 
 An idle shader (`animation_start user-idle`, `animation_stop user-activity`) runs for as long as
 the user is idle. With no duration in `animation_stop`, `animation_progress` stays 0, so a fade-in
-cannot use it: add a duration (`animation_stop user-activity|<ms>`, which also ends the effect
-after that time) or fade by something other than `animation_progress`. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15" KS_IDLE_MS=16000`:
+cannot use it. Give it a long duration instead, `animation_stop user-activity|3600000` (an hour,
+so input still ends it first), and fade with
+`saturate(t.animation_progress * 3600000.0 / FADE_MS)`. Its perf run passes `KS_OPTS="-o cursor_stop_blinking_after=15" KS_IDLE_MS=16000`:
 the shader fires at 15 s, the scenario's last pointer move ends it, and the 10-second measurement
 ends before the next 15-second threshold, so the rule measures that the effect stopped.
 
