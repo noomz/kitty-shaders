@@ -1,0 +1,5 @@
+startgroup
+    animation_start user-idle
+    animation_stop user-activity
+    shaders negative
+endgroup

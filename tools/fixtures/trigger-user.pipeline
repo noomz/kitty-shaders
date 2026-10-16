@@ -1,0 +1,4 @@
+startgroup
+    animation_toggle user:focus-mode
+    shaders negative
+endgroup

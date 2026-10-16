@@ -1,0 +1,5 @@
+startgroup
+    animation_start bell-in-window
+    animation_stop 1500
+    shaders negative
+endgroup
