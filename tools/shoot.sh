@@ -11,7 +11,10 @@
 #   KS_VIDEO_SECS   video length in seconds (default 15)
 #   KS_CPU_SECS     after the scenario, sample kitty CPU every second for this long into <out-dir>/cpu.txt
 #   KS_KITTY        kitty binary (default: the private bundle made by tools/mkbundle.sh)
-#   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1)
+#   KS_VM           set to 1 in the tart guest: kitty starts with ~/ks/glshim.dylib inserted (see tools/glshim.c),
+#                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
+#   KS_WORKSPACE    AeroSpace workspace to float the window on (default: visible workspace on monitor 1).
+#                   Without AeroSpace (the tart VM) the window stays where macOS puts it.
 # The window must stay visible: kitty does not render an occluded window.
 set -euo pipefail
 
@@ -26,7 +29,7 @@ kitty="${KS_KITTY:-$cache/kitty.app/Contents/MacOS/kitty}"
 kitten="$(dirname "$kitty")/kitten"
 [ -x "$kitty" ] || { echo "no kitty at $kitty, run tools/mkbundle.sh" >&2; exit 1; }
 winfind="$cache/winfind"
-[ -x "$winfind" ] || swiftc -O -o "$winfind" "$here/winfind.swift"
+[ "$winfind" -nt "$here/winfind.swift" ] || swiftc -O -o "$winfind" "$here/winfind.swift"
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
@@ -87,7 +90,7 @@ sc_focus-mode() { sc_user-event; }
 sc_idle() {             # idle past the threshold, then one key press
     ms 300; shot pre
     ms "${KS_IDLE_MS:-3000}"; shot mid
-    osascript -e 'tell application "System Events" to keystroke "x"'; ms 500; shot settle
+    cliclick t:x; ms 500; shot settle
 }
 sc_idle-starfield() { sc_idle; }
 sc_ambient() {          # no input, two shots 300 ms apart
@@ -112,12 +115,22 @@ opts=(--config NONE -o allow_remote_control=yes -o cursor_trail=1 -o cursor_blin
       -o hide_window_decorations=titlebar-only -o enabled_layouts=horizontal -o confirm_os_window_close=0)
 if [ "$pipeline" != none ]; then
     [ -f "$pipeline" ] && pipeline="$(cd "$(dirname "$pipeline")" && pwd)/$(basename "$pipeline")"
-    opts+=(-o "custom_shaders=$pipeline")
+    # kitty shlex-splits custom_shaders, so quote the path (the guest's shared folder has spaces).
+    opts+=(-o "custom_shaders=$(printf '%q' "$pipeline")")
 fi
+# Options a trigger needs before it fires at all.
+case "$scenario" in
+    # bell-in-window fires only when the visual bell is on (kitty/screen.c).
+    bell*) opts+=(-o visual_bell_duration=0.5) ;;
+    # user-idle waits on cursor_stop_blinking_after; with blinking off it fired late or not at all.
+    idle*) opts+=(-o cursor_blink_interval=0.5 -o cursor_stop_blinking_after=2) ;;
+esac
 # shellcheck disable=SC2206
 [ -n "${KS_OPTS:-}" ] && opts+=($KS_OPTS)
 
-operator_window="$(aerospace list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
+has_aerospace=''; command -v aerospace >/dev/null && has_aerospace=1
+operator_window=''
+[ -n "$has_aerospace" ] && operator_window="$(aerospace list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
 kpid=''
 cleanup() {
     [ -n "$kpid" ] && kill "$kpid" 2>/dev/null || true
@@ -125,26 +138,34 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$kitty" "${opts[@]}" --listen-on "$sock" --title "$lane" sh "$here/stage.sh" 1 >"$out/kitty.log" 2>&1 &
+# The shim goes on kitty's own command line: macOS drops DYLD_* variables when it starts a
+# SIP-protected program such as bash or sh, so an exported value never reaches kitty.
+shim=()
+[ -n "${KS_VM:-}" ] && shim=(env DYLD_INSERT_LIBRARIES="$HOME/ks/glshim.dylib")
+${shim[@]+"${shim[@]}"} "$kitty" "${opts[@]}" --listen-on "$sock" --title "$lane" sh "$here/stage.sh" 1 >"$out/kitty.log" 2>&1 &
 kpid=$!
 
 rc() { "$kitten" @ --to "$sock" "$@"; }
 for _ in $(seq 100); do rc ls >/dev/null 2>&1 && break; sleep 0.1; done
 rc ls >/dev/null || { echo "kitty did not answer on $sock" >&2; cat "$out/kitty.log" >&2; exit 1; }
 
-wid=''
+found=''
+for _ in $(seq 50); do found="$("$winfind" "$kpid")" && break; sleep 0.1; done
+[ -n "$found" ] || { echo "no window for pid $kpid" >&2; exit 1; }
+wid="${found%% *}"
+if [ -n "$has_aerospace" ]; then
+    ws="${KS_WORKSPACE:-$(aerospace list-workspaces --monitor 1 --visible)}"
+    aerospace move-node-to-workspace "$ws" --window-id "$wid"
+    aerospace layout floating --window-id "$wid" 2>/dev/null || true
+    aerospace focus --window-id "$wid"
+fi
+# --no-response: in the tart guest kitty sometimes never answers a resize, so the call times out after 10 s.
+rc resize-os-window --no-response --unit pixels --width 640 --height 360
 for _ in $(seq 50); do
-    wid="$(aerospace list-windows --all --format '%{window-id} %{app-pid}' | awk -v p="$kpid" '$2 == p { print $1; exit }')"
-    [ -n "$wid" ] && break; sleep 0.1
+    bounds="$("$winfind" "$kpid")"; bounds="${bounds#* }"
+    case "$bounds" in *" 640 360") break ;; esac; sleep 0.1
 done
-[ -n "$wid" ] || { echo "no window for pid $kpid" >&2; exit 1; }
-ws="${KS_WORKSPACE:-$(aerospace list-workspaces --monitor 1 --visible)}"
-aerospace move-node-to-workspace "$ws" --window-id "$wid"
-aerospace layout floating --window-id "$wid" 2>/dev/null || true
-aerospace focus --window-id "$wid"
-rc resize-os-window --unit pixels --width 640 --height 360 >/dev/null
-sleep 0.5
-bounds="$("$winfind" "$wid")"
+sleep 0.3
 
 send() { rc send-text --match "${2:-state:active}" "$1\r"; }
 shot() { screencapture -x -o -l"$wid" "$out/$1.png"; echo "$out/$1.png"; }
@@ -153,11 +174,23 @@ center_click() {
     read -r x y w h <<<"$bounds"
     cliclick "c:$(( x + w / 2 )),$(( y + h / 2 ))"
 }
+# Kitty is drawing once a cursor move reaches the screen.  A fresh launch can stay black for a
+# while (seen in the tart guest on the first launch of a batch).
+warm() {
+    local i before
+    for i in $(seq 40); do
+        shot warm >/dev/null; before="$(md5 -q "$out/warm.png")"
+        send "go $(( i % 2 + 1 )) 1"; ms 250; shot warm >/dev/null
+        if [ "$(md5 -q "$out/warm.png")" != "$before" ]; then rm -f "$out/warm.png"; send 'go 1 1'; ms 100; return; fi
+    done
+    echo "kitty never drew a cursor move" >&2; exit 1
+}
 split() {
     rc launch --cwd=current sh "$here/stage.sh" 2 >/dev/null
     ms 400
 }
 
+warm
 if [ -n "${KS_VIDEO:-}" ]; then
     read -r x y w h <<<"$bounds"
     secs="${KS_VIDEO_SECS:-15}"
