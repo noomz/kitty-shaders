@@ -31,6 +31,6 @@ tar -C "$cache" -cf "$tarball" winfind
 # Remote tar exits 0 on empty input, so compare what landed with what was sent.
 sums='shasum ~/ks/glshim.dylib ~/.cache/kitty-shaders/winfind ~/ks/kitty.app/Contents/MacOS/kitty | cut -d" " -f1'
 want="$(cd "$cache" && shasum glshim.dylib winfind kitty.app/Contents/MacOS/kitty | cut -d" " -f1)"
-got="$("$here/vm.sh" "$sums")"
+got="$("$here/vm.sh" "$sums" </dev/null)"
 [ "$got" = "$want" ] || { echo "guest files differ from the host's after shipping" >&2; exit 1; }
 "$here/vm.sh" '~/ks/kitty.app/Contents/MacOS/kitty --version' </dev/null

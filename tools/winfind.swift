@@ -1,7 +1,8 @@
 // winfind <pid>: print "<window-id> <x> <y> <w> <h>" (bounds in screen points) for the first
 // normal on-screen window owned by a process.  The window id is the CGWindowID, which
 // screencapture -l and AeroSpace both use.
-// winfind --at <x>,<y>: print the owner pid of the topmost visible window containing the point.
+// winfind --at <x>,<y>: print the pid of the app that would receive a click at the point.
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -21,17 +22,15 @@ let args = CommandLine.arguments
 if args.count == 3, args[1] == "--at" {
     let p = args[2].split(separator: ",").compactMap { Double($0) }
     guard p.count == 2 else { usage() }
-    // Any layer counts (menus, alerts and banners sit above layer 0); invisible windows do not.
-    for w in info {
-        guard let owner = w[kCGWindowOwnerPID as String] as? Int, (w[kCGWindowLayer as String] as? Int ?? 0) >= 0,
-              (w[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-              let b = w[kCGWindowBounds as String] as? [String: Double], b["Width"]! > 1, b["Height"]! > 1 else { continue }
-        if p[0] >= b["X"]! && p[0] < b["X"]! + b["Width"]! && p[1] >= b["Y"]! && p[1] < b["Y"]! + b["Height"]! {
-            print(owner)
-            exit(0)
-        }
-    }
-    exit(1)
+    // Ask Accessibility, which hit-tests like event routing: CGWindowList cannot tell click-through
+    // overlays (screencaptureui keeps a full-screen one) from windows that take the click.
+    var el: AXUIElement?
+    var pid: pid_t = 0
+    guard AXIsProcessTrusted(),
+          AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(p[0]), Float(p[1]), &el) == .success,
+          let el, AXUIElementGetPid(el, &pid) == .success else { exit(1) }
+    print(pid)
+    exit(0)
 }
 guard args.count == 2, let pid = Int(args[1]) else { usage() }
 for w in info {
