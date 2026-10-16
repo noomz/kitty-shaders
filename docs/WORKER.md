@@ -63,9 +63,10 @@ means your header parsed; any other message names what is wrong with it.
   prefix, as in `animation_toggle user:focus-mode`. Leave it out when the shader needs nothing.
 - `Option` is one line per tunable: name, type, default, and what it changes.
 - `Source` is the credit from your row, as written there.
-- Before `import`, only these five keys may use the `// Word: value` form, spelled exactly as
-  above with one space after `//`. `tools/catalog.py` rejects any other `// Word:` line there
-  (`// Options:`, `// Note:`), so keep notes after the `import` line or write them without a colon.
+- The header is a fixed form. Before `import`, every line must be one of the template's: the
+  `#language` line, the `// Copyright` and `// Distributed under` lines, an empty `//`, or a key
+  line spelled exactly as above (`// Key: value`, one space after `//` and after the colon, and a
+  value). `tools/catalog.py` rejects any other line there, so put every note below `import`.
 
 ## Options
 
@@ -148,7 +149,8 @@ kitty's rules for named textures, from `kitty/shaders.c` and `kitty/shaders/slan
   50 ms. Give each attach group the same `animation_step` as its writer: after an
   `animation_step 0` writer, a default attach group redraws at 20 fps for as long as the writer
   is active, and the perf lane fails.
-- A named texture keeps its last frame between activations (kitty recreates it only on resize).
+- `persist` keeps its last frame between activations (kitty recreates it only when the window
+  grows); `a` and `b` are shared by every OS window, so do not count on them between frames.
   An effect that restarts (sparks on the next jump) must fade its history to zero before its
   stop, or the old frame shows again on the next start.
 - A group with `animation_start` is inactive before its event, so it cannot record the frames

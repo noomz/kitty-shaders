@@ -12,24 +12,25 @@ ROOT = Path(__file__).resolve().parent.parent
 START, END = '<!-- catalog:start -->', '<!-- catalog:end -->'
 SINGLE = ('Name', 'Look', 'Source')
 REPEATED = ('Requires', 'Option')
-HEADER_LINE = re.compile(r'^//\s*(%s):\s*(.+?)\s*$' % '|'.join(SINGLE + REPEATED))
-# Lines that are not a header line but look like one are reported instead of dropped: any
-# "// Word: value" line with another key ("Options:", "Required:"), and any line that starts with a
-# key word, in any case, with any indent or number of slashes.
-KEY_VALUE_LINE = re.compile(r'^\s*/{2,}\s*[A-Za-z][\w-]*\s*:')
-KEY_LINE = re.compile(r'^\s*/{2,}\s*(%s)' % '|'.join(SINGLE + REPEATED), re.IGNORECASE)
+HEADER_LINE = re.compile(r'^// (%s): (\S.*?)\s*$' % '|'.join(SINGLE + REPEATED))
+# Every other line before `import` must be one of these: the header is a fixed grammar, so a
+# near-miss key or a stray note is an error instead of a silently dropped line.
+OTHER_LINES = re.compile(r'^($|#language |//$|// Copyright |// Distributed under )')
 
 
 def parse_header(path: Path) -> dict:
     fields: dict = {k: [] for k in SINGLE + REPEATED}
     malformed = []
-    for line in path.read_text().splitlines():
-        if line.startswith('import '):
-            break
+    lines = path.read_text(encoding='utf-8-sig').splitlines()
+    end = next((i for i, line in enumerate(lines) if line.startswith('import ')), None)
+    if end is None:
+        raise ValueError(f'{path.relative_to(ROOT)}: no "import" line ends the header')
+    for line in lines[:end]:
         if m := HEADER_LINE.match(line):
             fields[m.group(1)].append(m.group(2))
-        elif KEY_VALUE_LINE.match(line) or KEY_LINE.match(line):
-            malformed.append(f'malformed header line {line!r} (want "// <{"|".join(SINGLE + REPEATED)}>: value")')
+        elif not OTHER_LINES.match(line.rstrip()):
+            malformed.append(f'unexpected line before import: {line!r} (header lines are '
+                             f'"// <{"|".join(SINGLE + REPEATED)}>: value"; move notes below the import line)')
     problems = malformed + [f'{k} must appear exactly once' for k in SINGLE if len(fields[k]) != 1]
     if fields['Name'] and fields['Name'][0] != path.stem:
         problems.append(f'Name {fields["Name"][0]!r} does not match the file name {path.stem!r}')
