@@ -5,11 +5,14 @@
 #
 # <pipeline> is a path to a .pipeline file or the name of a pipeline shipped with kitty.
 # Shots land in <out-dir> as <name>.png at the window's native (Retina) resolution.
+# Exits 1 when kitty logs that it could not build or load the shader (it then runs without it).
 # Environment:
 #   KS_OPTS         extra kitty options, e.g. "-o background=#fafafa -o foreground=#202020"
-#   KS_VIDEO        record the window to this .mov while the scenario repeats
+#   KS_VIDEO        record the window to this .mov while the scenario's actions repeat (setup runs once)
 #   KS_VIDEO_SECS   video length in seconds (default 15)
-#   KS_CPU_SECS     after the scenario, sample kitty CPU every second for this long into <out-dir>/cpu.txt
+#   KS_CPU_SECS     after the scenario, sample kitty CPU every second for this long into <out-dir>/cpu.txt:
+#                   one line per second, the CPU percent used in that second (from the cumulative CPU
+#                   time, not ps's decaying %cpu average)
 #   KS_KITTY        kitty binary (default: the private bundle made by tools/mkbundle.sh)
 #   KS_VM           set to 1 in the tart guest: kitty starts with ~/ks/glshim.dylib inserted (see tools/glshim.c),
 #                   which gives it the guest's GPU instead of Apple's software OpenGL renderer.
@@ -31,7 +34,11 @@ kitty="${KS_KITTY:-$cache/kitty.app/Contents/MacOS/kitty}"
 kitten="$(dirname "$kitty")/kitten"
 [ -x "$kitty" ] || { echo "no kitty at $kitty, run tools/mkbundle.sh" >&2; exit 1; }
 winfind="$cache/winfind"
-[ "$winfind" -nt "$here/winfind.swift" ] || swiftc -O -o "$winfind" "$here/winfind.swift"
+# The guest has no Swift toolchain (its swiftc only opens an install dialog): keep the shipped binary.
+if ! [ "$winfind" -nt "$here/winfind.swift" ]; then
+    if xcode-select -p >/dev/null 2>&1; then swiftc -O -o "$winfind" "$here/winfind.swift"
+    elif ! [ -x "$winfind" ]; then echo "no $winfind and no swiftc, run tools/vminstall.sh" >&2; exit 1; fi
+fi
 export PATH="$HOME/.local/bin:$PATH"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
@@ -51,7 +58,11 @@ sc_cursor-trail-nyan() { # 40-column jump, then an 8-row jump
 sc_cursor-trail-comet() { sc_cursor-jump; }
 sc_cursor-trail-sweep() { sc_cursor-jump; }
 sc_cursor-trail-warp() { sc_cursor-jump; }
-sc_cursor-trail-sparks() { sc_cursor-jump; }
+sc_cursor-trail-sparks() { # 40-column jump; specks must be gone 1200 ms after cursor-trail-stop
+    send 'go 3 2'; ms 800; shot pre
+    send 'go 3 42'; ms 30; shot mid
+    ms 1800; shot settle
+}
 sc_cursor-trail-sonic-boom() {  # 1-column move, then a 40-column jump
     send 'go 3 2'; ms 1000; shot pre
     send 'go 3 3'; ms 120; shot small
@@ -60,7 +71,7 @@ sc_cursor-trail-sonic-boom() {  # 1-column move, then a 40-column jump
 }
 sc_click() {            # left click at the window center
     ms 300; shot pre
-    center_click; ms 100; shot mid
+    osinput "c:$(center)"; ms 100; shot mid
     ms 1500; shot settle
 }
 sc_click-sonar() { sc_click; }
@@ -71,9 +82,9 @@ sc_bell() {             # BEL in the left of two panes
 }
 sc_bell-shake() { sc_bell; }
 sc_bell-glitch() { sc_bell; }
-sc_tab() {              # switch from tab 1 to tab 2
-    rc launch --type=tab --cwd=current sh "$here/stage.sh" 2 >/dev/null
-    ms 300; rc focus-tab --match index:0 >/dev/null; ms 900; shot pre
+sc_tab() {              # switch from tab 1 to tab 2; pre waits out the 1500 ms tab-change animation
+    newtab
+    rc focus-tab --match index:0 >/dev/null; ms 2000; shot pre
     rc focus-tab --match index:1 >/dev/null; ms 120; shot mid
     ms 900; shot settle
 }
@@ -89,10 +100,10 @@ sc_user-event() {       # shader_event sent twice
     rc action shader_event focus-mode >/dev/null; ms 300; shot settle
 }
 sc_focus-mode() { sc_user-event; }
-sc_idle() {             # idle past the threshold, then one key press
-    ms 300; shot pre
+sc_idle() {             # one key press so pre is not idle, idle past the threshold, then one key press
+    osinput t:x kp:return; ms 300; shot pre
     ms "${KS_IDLE_MS:-3000}"; shot mid
-    cliclick t:x; ms 500; shot settle
+    osinput t:x kp:return; ms 500; shot settle
 }
 sc_idle-starfield() { sc_idle; }
 sc_ambient() {          # no input, two shots 300 ms apart
@@ -112,11 +123,27 @@ declare -F "sc_$scenario" >/dev/null || usage
 
 lane="ks-$$-$RANDOM"
 sock="unix:/tmp/$lane"
+# A private shader cache: kitty names custom shader modules by position (m_0_0), and a live kitty whose
+# compile fails reuses the module an earlier pipeline left in the shared cache, so it draws the wrong shader.
+export KITTY_CACHE_DIRECTORY="/tmp/$lane-cache"
 opts=(--config NONE -o allow_remote_control=yes -o cursor_trail=1 -o cursor_blink_interval=0
       -o remember_window_size=no -o initial_window_width=640 -o initial_window_height=360
       -o hide_window_decorations=titlebar-only -o enabled_layouts=horizontal -o confirm_os_window_close=0)
 if [ "$pipeline" != none ]; then
-    [ -f "$pipeline" ] && pipeline="$(cd "$(dirname "$pipeline")" && pwd)/$(basename "$pipeline")"
+    if [ -f "$pipeline" ]; then
+        pipeline="$(cd "$(dirname "$pipeline")" && pwd)/$(basename "$pipeline")"
+    else
+        # Not a file: kitty looks for the name in the config dir's shaders/, then in its built-ins.
+        n="${pipeline%.pipeline}" found=''
+        builtin="$(dirname "$kitty")/../Resources/kitty/kitty/shaders/custom"
+        conf="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}/shaders"
+        case "$pipeline" in */*) ;; *)
+            for f in "$builtin/$n.pipeline" "$builtin/$n.slang" "$conf/$n.pipeline" "$conf/$n.slang"; do
+                [ -f "$f" ] && found=1
+            done ;;
+        esac
+        [ -n "$found" ] || { echo "no pipeline $pipeline: not a file and not a built-in" >&2; exit 1; }
+    fi
     # kitty shlex-splits custom_shaders, so quote the path (the guest's shared folder has spaces).
     opts+=(-o "custom_shaders=$(printf '%q' "$pipeline")")
 fi
@@ -134,12 +161,36 @@ esac
 has_aerospace=''; command -v aerospace >/dev/null && has_aerospace=1
 operator_window=''
 [ -n "$has_aerospace" ] && operator_window="$(aerospace list-windows --focused --format '%{window-id}' 2>/dev/null || true)"
-kpid=''
+kpid='' vpid='' wid='' locked=''
+lockdir=/tmp/ks-osinput.lock
+lock() {  # host-wide: OS-level input goes to the focused window, which a parallel lane may own
+    local owner age
+    for _ in $(seq 400); do
+        mkdir "$lockdir" 2>/dev/null && { echo $$ >"$lockdir/pid"; locked=1; return 0; }
+        owner="$(cat "$lockdir/pid" 2>/dev/null || true)"
+        age=$(( $(date +%s) - $(stat -f %m "$lockdir" 2>/dev/null || date +%s) ))
+        # Stale: the owner died, or the lock outlived any input step.
+        if { [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; } || [ "$age" -gt 10 ]; then
+            mv "$lockdir" "$lockdir.$$" 2>/dev/null && rm -rf "$lockdir.$$"; continue
+        fi
+        sleep 0.05
+    done
+    echo "timed out waiting for $lockdir" >&2; exit 1
+}
+unlock() { if [ -n "$locked" ]; then rm -rf "$lockdir"; locked=''; fi; }
 cleanup() {
-    [ -n "$kpid" ] && kill "$kpid" 2>/dev/null || true
+    unlock
+    [ -n "$vpid" ] && kill "$vpid" 2>/dev/null || true
+    if [ -n "$kpid" ]; then
+        kill "$kpid" 2>/dev/null || true
+        for _ in $(seq 20); do kill -0 "$kpid" 2>/dev/null || break; sleep 0.1; done
+        kill -9 "$kpid" 2>/dev/null || true
+    fi
+    rm -rf "$KITTY_CACHE_DIRECTORY"
     [ -n "$operator_window" ] && aerospace focus --window-id "$operator_window" 2>/dev/null || true
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
 
 # The shim goes on kitty's own command line: macOS drops DYLD_* variables when it starts a
 # SIP-protected program such as bash or sh, so an exported value never reaches kitty.
@@ -165,21 +216,35 @@ fi
 # --no-response: in the tart guest kitty sometimes never answers a resize, so the call times out after 10 s.
 rc resize-os-window --no-response --unit pixels --width 640 --height 360
 for _ in $(seq 50); do
-    bounds="$("$winfind" "$kpid")"; bounds="${bounds#* }"
+    bounds="$("$winfind" "$kpid" || true)"; bounds="${bounds#* }"
     case "$bounds" in *" 640 360") break ;; esac; sleep 0.1
 done
+case "$bounds" in *" 640 360") ;; *) echo "window did not resize to 640x360, bounds: $bounds" >&2; exit 1 ;; esac
 sleep 0.3
 
 send() { rc send-text --match "${2:-state:active}" "$1\r"; }
 shot() { screencapture -x -o -l"$wid" "$out/$1.png"; echo "$out/$1.png"; }
 ms() { sleep "$(echo "scale=3; $1/1000" | bc)"; }
-center_click() {
-    read -r x y w h <<<"$bounds"
-    cliclick "c:$(( x + w / 2 )),$(( y + h / 2 ))"
+center() { read -r x y w h <<<"$bounds"; echo "$(( x + w / 2 )),$(( y + h / 2 ))"; }
+osinput() {  # cliclick <commands...> into this lane's window, under the lock
+    lock
+    if [ -n "$has_aerospace" ]; then aerospace focus --window-id "$wid"
+    else rc focus-window --match recent:0 >/dev/null; fi  # activates kitty's OS window
+    ms 100
+    cliclick "$@"
+    unlock
 }
+# Setup steps run once, so KS_VIDEO's reruns do not add a window each pass.
+have_split='' have_tab=''
 split() {
+    [ -n "$have_split" ] && return 0; have_split=1
     rc launch --cwd=current sh "$here/stage.sh" 2 >/dev/null
     ms 400
+}
+newtab() {
+    [ -n "$have_tab" ] && return 0; have_tab=1
+    rc launch --type=tab --cwd=current sh "$here/stage.sh" 2 >/dev/null
+    ms 300
 }
 
 if [ -n "${KS_VIDEO:-}" ]; then
@@ -189,14 +254,26 @@ if [ -n "${KS_VIDEO:-}" ]; then
     vpid=$!
     end=$(( $(date +%s) + secs ))
     while [ "$(date +%s)" -lt "$end" ]; do "sc_$scenario" >/dev/null; send fill; done
-    wait "$vpid"
+    wait "$vpid"; vpid=''
     echo "$KS_VIDEO"
 else
     "sc_$scenario"
 fi
 
+# kitty logs a shader it cannot build or load, then runs without it: fail instead of passing silently.
+if /usr/bin/grep -E 'Failed to (read|build|load) custom shader|Failed to build minimal shader pipeline' "$out/kitty.log" >&2; then
+    echo "kitty disabled the shader, see $out/kitty.log" >&2; exit 1
+fi
+
 if [ -n "${KS_CPU_SECS:-}" ]; then
+    cputime() { ps -o time= -p "$kpid" | awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'; }
+    now() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
     : >"$out/cpu.txt"
-    for _ in $(seq "$KS_CPU_SECS"); do sleep 1; ps -o %cpu= -p "$kpid" >>"$out/cpu.txt"; done
+    t0=$(now) c0=$(cputime)
+    for _ in $(seq "$KS_CPU_SECS"); do
+        sleep 1; t1=$(now) c1=$(cputime)
+        awk -v c="$c1" -v d="$c0" -v t="$t1" -v u="$t0" 'BEGIN { printf "%.1f\n", 100 * (c - d) / (t - u) }' >>"$out/cpu.txt"
+        t0=$t1 c0=$c1
+    done
     echo "$out/cpu.txt"
 fi

@@ -7,10 +7,12 @@ you do not.
 
 ## Read first
 
-- `~/Projects/Opensources/kitty/docs/custom-shaders.rst`: how pipelines and shaders work.
-- `~/Projects/Opensources/kitty/kitty/shaders/custom/types.slang`: the inputs your shader gets.
-- `~/Projects/Opensources/kitty/kitty/shaders/custom/cursor-trail-particles.slang` and
-  `cursor-trail-pixiedust.pipeline`: the `var` option pattern.
+Paths are in your kitty source checkout.
+
+- `docs/custom-shaders.rst`: how pipelines and shaders work.
+- `kitty/shaders/custom/types.slang`: the inputs your shader gets.
+- `kitty/shaders/custom/cursor-trail-particles.slang` and
+  `kitty/shaders/custom/cursor-trail-pixiedust.pipeline`: the `var` option pattern.
 - The built-in shader nearest to yours, if your row names one (for example `tab-change.slang`
   or `focus-highlight.slang`).
 
@@ -46,7 +48,10 @@ builds the README catalog from it and rejects a header that breaks these rules.
 - `Look` is one sentence that says what the user sees.
 - `Requires` is one line per `kitty.conf` line the shader needs, for example
   `visual_bell_duration 0.5` for a bell shader, since kitty fires `bell-in-window` only when the
-  visual bell is on. Leave it out when the shader needs nothing.
+  visual bell is on. A `user-idle` shader needs `cursor_stop_blinking_after` above 0 (the idle
+  threshold; kitty's default is 15 seconds), so name the value your row assumes. Older kitty
+  builds fire it late or not at all when `cursor_blink_interval` is 0, so the harness keeps
+  blinking on for `idle*` scenarios. Leave it out when the shader needs nothing.
 - `Option` is one line per tunable: name, type, default, and what it changes.
 - `Source` is the credit from your row, as written there.
 
@@ -63,6 +68,17 @@ startgroup
 endgroup
 ```
 
+Every `var` name must also be a top-level `static const` of the same name and type in the
+`.slang` file, with the default as its value:
+
+```
+static const float TAIL_LENGTH = 0.4;
+```
+
+kitty replaces only those declarations. A `var` with no matching `static const` is silently
+ignored, and `tools/check.py` does not catch it, so check each name by eye. See `MODE` in
+`cursor-trail-particles.slang` and `var int MODE 2` in `cursor-trail-pixiedust.pipeline`.
+
 A preset is another pipeline with different `var` values.
 
 ## Event shaders stop
@@ -72,15 +88,22 @@ idle) must stop animating when its effect ends: give its group an `animation_sto
 effect reach zero by then. The perf lane fails a shader whose kitty keeps using CPU after the
 effect, measured against kitty with no shader.
 
+A toggle group (`animation_toggle`) is the exception. It has no `animation_start` and no
+`animation_stop`: it stays on until the second toggle, and an `animation_stop` would end it early.
+
+An ambient shader (always on, such as snow, slow-gradient, vhs, dither or phosphor) has no end,
+so it cannot stop. Its perf budget is at most 8 CPU points over kitty with no shader.
+
 ## Before you report
 
 Run this in your worktree and keep the output:
 
 ```sh
-PATH=$HOME/.local/bin:$PATH ~/.cache/kitty-shaders/kitty.app/Contents/MacOS/kitty +launch tools/check.py shaders/<name>*.pipeline
+PATH=<dir of slangc>:$PATH <kitty-bundle>/Contents/MacOS/kitty +launch tools/check.py shaders/<name>*.pipeline
 ```
 
-That kitty is the harness bundle from `tools/mkbundle.sh`; `slangc` is in `~/.local/bin`.
+`<kitty-bundle>` is a kitty build whose `shaders/` match its Python; see `tools/mkbundle.sh`.
+`slangc` must be on `PATH`.
 
 Every line must read `PASS`. It compiles with kitty's own Slang build, warnings as errors.
 Commit your files on your branch, then report:

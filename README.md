@@ -37,7 +37,8 @@ No shaders yet.
 ## Development
 
 - `kitty +launch tools/check.py shaders/*.pipeline` compiles every pipeline with kitty's own
-  Slang build, with warnings as errors.
+  Slang build, with warnings as errors. It needs at least one pipeline, or the glob stays
+  literal and the check fails.
 - `tools/catalog.py` rewrites the catalog above from each shader's header comment.
 - `tools/shoot.sh <pipeline> <scenario> <out-dir>` runs a throwaway kitty, drives a scenario and
   saves screenshots. Live tests run in a tart macOS VM; see `tools/vminstall.sh`.
