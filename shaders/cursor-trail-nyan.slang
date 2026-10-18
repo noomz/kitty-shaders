@@ -29,17 +29,14 @@ static const int STARS = 0;
 static const float OPACITY = 1.0;
 
 static const float TAU = 6.28318530718;
-// Two-frame wiggle runs at this many steps per second, and its zigzag is this long in cursor heights.
 static const float STEP_HZ = 8.0;
 static const float WAVE_LEN = 0.7;
-// The sine wiggle's wavelength in cursor heights and its speed in cycles per second.
 static const float SINE_LEN = 3.0;
 static const float SINE_HZ = 2.0;
 static const float STAR_SIZE = 0.45;
 static const float STAR_SPREAD = 1.2;
 static const float4 MOD4 = float4(0.1031, 0.1030, 0.0973, 0.1099);
 
-// Nyan cat rainbow, top band first, in sRGB.
 static const float3 BANDS[6] = {
     float3(1.0, 0.0, 0.0), float3(1.0, 0.6, 0.0), float3(1.0, 1.0, 0.0),
     float3(0.2, 1.0, 0.0), float3(0.0, 0.6, 1.0), float3(0.4, 0.2, 1.0),
@@ -67,7 +64,6 @@ move_age(KittyCustomShaderData d, int i) {
     return d.cursor_trail_history_age[i / 4][i % 4];
 }
 
-// Center and size of a cursor rectangle given in UV edges, in pixels.
 static float4
 rect_center_and_size(float4 edges, float2 pixelDims) {
     float2 lb = float2(edges.x, edges.w) * pixelDims;
@@ -75,7 +71,6 @@ rect_center_and_size(float4 edges, float2 pixelDims) {
     return float4((lb + rt) * 0.5, abs(rt - lb));
 }
 
-// Colored ribbon of one move at px: rgb in linear space, alpha in .a.
 static float4
 ribbon(float2 px, float2 from, float2 to, float scale, float age, float prog) {
     float2 path = to - from;
@@ -86,7 +81,6 @@ ribbon(float2 px, float2 from, float2 to, float scale, float age, float prog) {
     float s = dot(rel, dir);
     float w = dot(rel, perp);
 
-    // The tail runs from the old cursor position into the cursor, the head stays at the cursor.
     float tail = len * smoothstep(0.0, 1.0, prog);
     float edge = saturate(s - tail + 0.5) * saturate(len - s + 0.5);
     if (edge <= 0.0) return float4(0.0);
@@ -112,7 +106,6 @@ ribbon(float2 px, float2 from, float2 to, float scale, float age, float prog) {
     return float4(srgb_to_linear(srgb), cover * edge * fade);
 }
 
-// Four-point stars thrown off one move, as coverage.
 static float
 stars(float2 px, float2 from, float2 to, float scale, float age, float seed) {
     float2 path = to - from;
@@ -148,7 +141,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float starA = 0.0;
     for (int i = 0; i < 8; i++) {
         float age = move_age(d, i);
-        // Moves are most recent first, so all remaining ones are unused or older still
         if (age < 0.0 || age >= life) break;
         float4 from = rect_center_and_size(d.cursor_trail_history_from[i], pixelDims);
         float4 to = rect_center_and_size(d.cursor_trail_history_to[i], pixelDims);
@@ -164,7 +156,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         starA = max(starA, stars(px, from.xy, to.xy, scale, age, seed));
     }
 
-    // Keep the live cursor clear, as kitty's own trail does.
     float4 cur = rect_center_and_size(d.cursor_trail_history_to[0], pixelDims);
     if (all(abs(px - cur.xy) <= cur.zw * 0.5)) {
         accA = 0.0;
