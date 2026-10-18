@@ -5,7 +5,7 @@
 // Name: dither-1bit
 // Look: The whole screen reduced to the terminal's two colors, separated by an ordered Bayer dither pattern.
 // Option: MATRIX_SIZE (int, default 8): edge length of the Bayer matrix, 4 or 8
-// Option: GAMMA (float, default 1.0): tone curve applied before thresholding; below 1 brightens the result
+// Option: GAMMA (float, default 1.0): tone curve applied before thresholding; below 1 favors the text color
 // Source: Bayer matrix (public domain)
 
 import kitty_custom_shader_types;
@@ -48,9 +48,9 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
 
     float threshold;
     if (MATRIX_SIZE >= 8) {
-        threshold = bayer8(x & 7, y & 7) / 63.0;
+        threshold = (bayer8(x & 7, y & 7) + 0.5) / 64.0;
     } else {
-        threshold = bayer4(x & 3, y & 3) / 15.0;
+        threshold = (bayer4(x & 3, y & 3) + 0.5) / 16.0;
     }
 
     float ink = ink_amount(color.rgb, d.background.rgb, d.foreground.rgb);
