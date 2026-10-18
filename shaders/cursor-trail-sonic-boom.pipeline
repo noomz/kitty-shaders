@@ -1,0 +1,14 @@
+# The ring keeps moving after the cursor lands, so the stop is a duration
+# rather than cursor-trail-stop (that event ends the group at once). 600 ms
+# is inside the 700 ms by which the ring must be gone. BURST_SECONDS in the
+# shader is this same window.
+startgroup
+    animation_start cursor-trail-move
+    animation_stop 600
+    animation_curve linear
+    animation_step 16
+    var float MIN_CELLS 4.0
+    var float RADIUS 12.0
+    var float THICKNESS 2.5
+    shaders cursor-trail-sonic-boom
+endgroup
