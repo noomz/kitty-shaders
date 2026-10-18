@@ -1,0 +1,10 @@
+startgroup
+    animation_start pointer-left-button-press
+    animation_stop 700
+    animation_curve linear
+    animation_step 16
+    var float RING_RADIUS 100.0
+    var float RING_WIDTH 8.0
+    var float AMPLITUDE 0.8
+    shaders click-sonar
+endgroup
