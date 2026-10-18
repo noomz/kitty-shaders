@@ -1,6 +1,7 @@
 startgroup
     animation_start cursor-trail-move
-    animation_stop cursor-trail-stop
+    animation_stop 450
+    animation_step 16
     var float DURATION 0.3
     var float OPACITY 0.8
     var float COVERAGE 1.0
