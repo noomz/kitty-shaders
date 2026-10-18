@@ -96,6 +96,10 @@ type by eye, and keep them identical. See `MODE` in
 
 A preset is another pipeline with different `var` values.
 
+Put each `var` inside the group that reads it, never at the top level. Users chain shaders
+(`custom_shaders a b c`), and kitty joins the pipelines into one (`merge_pipelines` in
+`kitty/shaders/slang.py`), so a top-level `var` reaches every group of every chained shader.
+
 ## Event shaders stop
 
 A shader that reacts to a cursor move, click, bell or tab change must stop animating when its
@@ -133,8 +137,11 @@ shape the eased group must add only the change, not repeat the steady dim, or th
 during the ease and pops back at the end.
 
 A shader that needs several groups (a `textures ... persist` history for sparks, tab-slide or
-phosphor) still uses one `.slang` file: every group names it in `shaders`, and the shader
-branches on `t.group` (the group's index, in `types.slang`) or on a per-group `var int PASS`.
+phosphor) still uses one `.slang` file: every group names it in `shaders`, and every group sets
+a `var int PASS` that the shader branches on. Do not branch on `t.group`: it is the group's index
+in the chained pipeline, so it shifts when another shader is listed first (sparks after nyan
+tinted the whole screen orange). kitty has one `persist` per window, shared by the whole chain,
+so two shaders that keep a `persist` history cannot run together.
 kitty's rules for named textures, from `kitty/shaders.c` and `kitty/shaders/slang.py`:
 
 - Declare every named texture on the top-level `textures` line. `tools/check.py` does not catch
