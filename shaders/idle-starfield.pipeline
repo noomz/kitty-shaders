@@ -1,0 +1,10 @@
+startgroup
+    animation_start user-idle
+    animation_stop user-activity|3600000
+    animation_step 16
+    var int FADE_MS 700
+    var float SPEED 0.3
+    var float STAR_SIZE 1.2
+    var float STREAK_LENGTH 0.15
+    shaders idle-starfield
+endgroup
