@@ -5,7 +5,7 @@
 // Name: click-sonar
 // Look: A thin sonar ring ripples out from each mouse click and fades away.
 // Option: RING_RADIUS (float, default 100.0): how far the ring expands, in pixels
-// Option: RING_WIDTH (float, default 8.0): thickness of the ring, in pixels
+// Option: RING_WIDTH (float, default 8.0): distance from the ring's center line to where it fades out, in pixels, so the ring is twice this wide
 // Option: AMPLITUDE (float, default 0.8): how strongly the ring tints the pixels it crosses
 // Source: Original design
 import kitty_custom_shader_types;
