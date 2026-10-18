@@ -33,8 +33,8 @@ tracking_band(float y, KittyCustomShaderData d) {
     return 1.0 - smoothstep(width * 0.25, width * 0.5, distance);
 }
 
-public float2
-pointer_map(float2 pos, KittyCustomShaderData d) {
+static float2
+distorted_pos(float2 pos, KittyCustomShaderData d) {
     float2 pixels = float2(d.viewport_size_pixels);
     float time = d.wrapped_time(3600u);
     float phase = d.wrapped_time(uint(max(JUMP_INTERVAL, 1)));
@@ -46,7 +46,7 @@ pointer_map(float2 pos, KittyCustomShaderData d) {
 
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
-    float2 uv = pointer_map(t.pos, d);
+    float2 uv = distorted_pos(t.pos, d);
     float2 separation = float2(CHROMA_PX / float(d.viewport_size_pixels.x), 0.0);
     float4 center = t.backbuffer.Sample(uv);
     float4 red = t.backbuffer.Sample(uv + separation);
