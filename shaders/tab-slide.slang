@@ -11,10 +11,15 @@ import kitty_custom_shader_types;
 
 static const float EASE_POWER = 2.0;
 
+static float4
+straight(float4 premultiplied) {
+    return float4(premultiplied.rgb / max(premultiplied.a, 1e-4), premultiplied.a);
+}
+
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     if (t.group == 0) return color;
-    if (t.group >= 2) return t.a.Sample(t.pos);
+    if (t.group >= 2) return straight(t.a.Sample(t.pos));
 
     float4 ca = d.central_area;
     if (ca.z <= 0.0 || ca.w <= 0.0 || d.frame_counter == 0) return color;
@@ -47,7 +52,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         float2 source = t.pos + travel * (1.0 - progress);
         float2 half_texel = 0.5 / float2(d.viewport_size_pixels);
         source = clamp(source, ca.xy + half_texel, ca.xy + ca.zw - half_texel);
-        return t.backbuffer.Sample(source);
+        return straight(t.backbuffer.Sample(source));
     }
-    return t.persist.Sample(t.pos);
+    return straight(t.persist.Sample(t.pos));
 }
