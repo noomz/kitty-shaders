@@ -1,0 +1,7 @@
+startgroup
+    # static ambient look: redraw only when the frame changes
+    animation_step 0
+    var int MATRIX_SIZE 8
+    var float GAMMA 1.0
+    shaders dither-1bit
+endgroup
