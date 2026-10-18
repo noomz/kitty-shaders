@@ -1,0 +1,7 @@
+startgroup
+    # static look: toggled by a user event, redraw only when content changes
+    animation_toggle user:focus-mode
+    animation_step 0
+    var float STRENGTH 1.0
+    shaders focus-mode
+endgroup
