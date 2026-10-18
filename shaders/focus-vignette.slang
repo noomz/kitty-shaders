@@ -11,21 +11,6 @@
 
 import kitty_custom_shader_types;
 
-// One shader, five passes, selected with PASS. Only the last pass multiplies
-// the kitty frame, so the dim cannot stack during the ease.
-//
-//   0 clears texture a.
-//   1 runs only after window-focus-in and writes the ease weight into a.
-//   2 copies persist (the previous focused rect) into b.
-//   3 writes persist: the current rect when idle, the previous rect while the
-//     ease is running, so the crossfade has a stable "from".
-//   4 draws. Idle, it applies the current rect. During the ease, it blends
-//     the factor for the rect in persist into the factor for the current rect.
-//
-// The pipeline premultiplies every pass's output. A rect is stored as
-// (min x, min y, max x, max y) and comes back as rgb * max y, so a reader
-// divides rgb by alpha. Alpha 1 on the flag passes keeps those values intact.
-
 static const int PASS = 0;
 static const float INACTIVE_DIM = 0.45;
 static const float VIGNETTE_STRENGTH = 0.4;
@@ -40,6 +25,7 @@ current_rect(KittyCustomShaderData d) {
     return saturate(float4(minCorner, maxCorner));
 }
 
+// kitty premultiplies every pass's output, so a stored rect reads back as rgb * alpha.
 float4
 straight_rect(float4 stored) {
     if (stored.a <= 0.0001) return float4(0.0);
@@ -47,8 +33,7 @@ straight_rect(float4 stored) {
 }
 
 bool
-rect_ok(float4 rect) {
-    // persist is uninitialized until the first idle frame writes it.
+is_valid_rect(float4 rect) {
     return rect.x >= 0.0 && rect.y >= 0.0 && rect.z <= 1.0 && rect.w <= 1.0
         && rect.z > rect.x && rect.w > rect.y;
 }
@@ -78,15 +63,14 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float4 flag = t.a.Sample(t.pos);
     float4 now = current_rect(d);
     if (PASS == 3) {
-        // Keep the previous rect until the ease has arrived, then record this one.
         float4 held = straight_rect(t.b.Sample(t.pos));
-        if (flag.g >= 0.5 && flag.r < 0.999 && rect_ok(held)) return held;
+        if (flag.g >= 0.5 && flag.r < 0.999 && is_valid_rect(held)) return held;
         return now;
     }
 
     float next = factor_for_rect(t.pos, now, d);
     if (flag.g < 0.5) return float4(color.rgb * next, color.a);
     float4 held = straight_rect(t.persist.Sample(t.pos));
-    float prev = rect_ok(held) ? factor_for_rect(t.pos, held, d) : next;
+    float prev = is_valid_rect(held) ? factor_for_rect(t.pos, held, d) : next;
     return float4(color.rgb * lerp(prev, next, saturate(flag.r)), color.a);
 }

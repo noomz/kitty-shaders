@@ -5,7 +5,6 @@ var float VIGNETTE_INNER 0.35
 textures a b persist
 
 startgroup
-    # Clears the ease flag. Runs every frame so a finished ease cannot leave a stale weight in a.
     animation_step 0
     var int PASS 0
     shaders focus-vignette
@@ -13,9 +12,8 @@ startgroup
 endgroup
 
 startgroup
-    # Ease clock. window-focus-out is not a stop: it fires in the same tick as
-    # window-focus-in and would cancel the start. 400 ms ends before the
-    # scenario's 900 ms shot. Writes over the cleared flag.
+    # window-focus-out is not a stop: it fires in the same tick as
+    # window-focus-in and would cancel the start.
     animation_start window-focus-in
     animation_stop 400
     animation_curve ease-in-out
@@ -26,7 +24,6 @@ startgroup
 endgroup
 
 startgroup
-    # Previous focused rect, copied out of persist before pass 3 writes it.
     animation_step 0
     var int PASS 2
     shaders focus-vignette
@@ -34,7 +31,6 @@ startgroup
 endgroup
 
 startgroup
-    # Freeze that rect while the ease runs, then store the rect focus landed on.
     animation_step 0
     var int PASS 3
     shaders focus-vignette
@@ -42,8 +38,6 @@ startgroup
 endgroup
 
 startgroup
-    # The only pass that changes the frame. Step 0, so after the ease kitty
-    # redraws only when focus or content changes.
     animation_step 0
     var int PASS 4
     shaders focus-vignette
