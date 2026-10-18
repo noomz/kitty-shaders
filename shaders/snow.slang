@@ -43,7 +43,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float2 pp = t.pos * dims;
     float size = SIZE * max(dims.y / 1080.0, 1.0);
     float max_rad = size * 1.4 + 1.0;
-    float drift_px = min(DRIFT * dims.x, max(0.5 * cell - max_rad, 0.0));
+    float drift_px = min(max(DRIFT, 0.0) * dims.x, max(0.5 * cell - max_rad, 0.0));
     float2 margin = clamp((max_rad + float2(drift_px, 0.0)) / cell, 0.0, 0.5);
     float coverage = 0.0;
     for (int layer = 0; layer < 2; layer++) {
