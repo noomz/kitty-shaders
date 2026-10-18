@@ -3,7 +3,7 @@
 // Distributed under terms of the GPLv3 license.
 //
 // Name: cursor-trail-comet
-// Look: A thin tapered tail in the cursor color that fades fast.
+// Look: A thin tapered tail behind the cursor that fades fast, in the cursor color or the text color where the cursor color would be hard to see.
 // Requires: cursor_trail 1
 // Option: TAIL_LENGTH (float, default 0.4): tail length as a fraction of the jump
 // Option: FADE_MS (int, default 150): how fast the tail fades, at most 200
@@ -73,10 +73,9 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float along = saturate(dot(px - tip, ba) / max(dot(ba, ba), 1e-6));
     float alpha = cover * fade * lerp(0.35, 1.0, along) * d.cursor_color.a;
 
-    float2 uv = t.pos;
     float insideCursor =
-        step(d.cursor_trail_edge.x, uv.x) * step(uv.x, d.cursor_trail_edge.y) *
-        step(d.cursor_trail_edge.w, uv.y) * step(uv.y, d.cursor_trail_edge.z);
+        step(toEdge.x, t.pos.x) * step(t.pos.x, toEdge.y) *
+        step(toEdge.w, t.pos.y) * step(t.pos.y, toEdge.z);
     alpha *= 1.0 - insideCursor;
 
     float contrast = (max(luminance(d.cursor_color.rgb), luminance(d.background.rgb)) + 0.05)
