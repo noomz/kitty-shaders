@@ -7,7 +7,7 @@
 // Option: FLAKE_COUNT (int, default 40): about this many flakes on screen at once, from 1 to 96 (values outside are clamped)
 // Option: SPEED (float, default 0.10): fall speed of the nearer flakes in window heights per second; the farther layer falls at 0.6 of it
 // Option: SIZE (float, default 1.6): flake radius in pixels, scaled up in windows taller than 1080 pixels
-// Option: DRIFT (float, default 0.015): horizontal sway in window widths, capped so a flake stays inside its cell (about 0.057 at the default count in a 1920 pixel wide window)
+// Option: DRIFT (float, default 0.015): horizontal sway in window widths, capped so a flake stays inside its cell (about 0.08 in a 1920x1080 window)
 // Option: OPACITY (float, default 0.6): flake opacity
 // Source: Original design
 
