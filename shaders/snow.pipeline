@@ -1,5 +1,5 @@
 startgroup
-    animation_step 16
+    animation_step 33
     var int FLAKE_COUNT 40
     var float SPEED 0.10
     var float SIZE 1.6

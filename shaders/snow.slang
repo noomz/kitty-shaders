@@ -5,7 +5,7 @@
 // Name: snow
 // Look: Soft flakes, white on a dark scheme and gray on a light one, drift down behind the text, always on.
 // Option: FLAKE_COUNT (int, default 40): number of flakes on screen at once
-// Option: SPEED (float, default 0.10): fall speed, window heights per second
+// Option: SPEED (float, default 0.10): fall speed of the nearer flakes in window heights per second; the farther layer falls at 0.6 of it
 // Option: SIZE (float, default 1.6): flake radius in pixels
 // Option: DRIFT (float, default 0.015): horizontal sway, window widths
 // Option: OPACITY (float, default 0.6): flake opacity
@@ -36,17 +36,23 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float bgness = 1.0 - smoothstep(0.0, 0.12, max(diff.r, max(diff.g, diff.b)));
     if (bgness <= 0.0) return color;
     float bg_luma = dot(d.background.rgb, float3(0.2126, 0.7152, 0.0722));
-    float3 flake_col = bg_luma > 0.5 ? d.background.rgb * 0.35 : float3(1.0);
+    float3 flake_col = lerp(float3(1.0), d.background.rgb * 0.35, smoothstep(0.1, 0.3, bg_luma));
     float time = d.wrapped_time(3600);
-    int count = clamp(FLAKE_COUNT, 1, 96);
+    float layer_flakes = float(clamp(FLAKE_COUNT, 1, 96)) * 0.5;
+    float cell = sqrt(dims.x * dims.y / max(layer_flakes, 1.0));
+    float2 pp = t.pos * dims;
+    float max_rad = SIZE * 1.4 + 1.0;
+    float2 margin = clamp((max_rad + float2(DRIFT * dims.x, 0.0)) / cell, 0.0, 0.5);
     float coverage = 0.0;
-    for (int i = 0; i < count; i++) {
-        float4 r1 = hash43(float3(float(i), 1.23, 4.56));
-        float4 r2 = hash43(float3(float(i), 7.89, 10.11));
-        float y = frac(r1.y - time * SPEED * (0.4 + 0.6 * r2.y));
-        float x = frac(r1.x + DRIFT * sin(time * (0.3 + 0.7 * r2.z) + r2.w * TAU));
-        float2 duv = float2(frac(t.pos.x - x + 0.5) - 0.5, frac(t.pos.y - y + 0.5) - 0.5);
-        float dist = length(duv * dims);
+    for (int layer = 0; layer < 2; layer++) {
+        float fall = time * SPEED * dims.y * (layer == 0 ? 1.0 : 0.6);
+        float2 uv = float2(pp.x, pp.y + fall) / cell;
+        float2 id = floor(uv);
+        float4 r1 = hash43(float3(id, float(layer) + 1.23));
+        float4 r2 = hash43(float3(id, float(layer) + 7.89));
+        float sway = DRIFT * dims.x * sin(time * (0.3 + 0.7 * r2.z) + r2.w * TAU) / cell;
+        float2 center = lerp(margin, 1.0 - margin, r1.xy) + float2(sway, 0.0);
+        float dist = length((frac(uv) - center) * cell);
         float rad = SIZE * (0.5 + 0.9 * r2.x);
         float a = (1.0 - smoothstep(rad - 1.0, rad + 1.0, dist)) * saturate(OPACITY) * (0.4 + 0.6 * r1.z);
         coverage = max(coverage, a);
