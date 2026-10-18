@@ -1,0 +1,8 @@
+startgroup
+    animation_start cursor-trail-move
+    animation_stop cursor-trail-stop
+    animation_step 16
+    var float TAIL_LENGTH 0.4
+    var int FADE_MS 150
+    shaders cursor-trail-comet
+endgroup
