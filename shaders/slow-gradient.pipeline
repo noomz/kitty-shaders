@@ -1,0 +1,10 @@
+startgroup
+    # ambient: always on, no events. The hue only visibly changes over minutes,
+    # so ten redraws per second is plenty and keeps the CPU budget low
+    animation_step 100
+    var float STRENGTH 0.35
+    var int HUE_SECONDS 240
+    var float LIGHTNESS 0.1
+    var float SPAN 0.12
+    shaders slow-gradient
+endgroup
