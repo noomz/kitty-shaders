@@ -25,6 +25,8 @@ ink_at(KittyTextures t, KittyCustomShaderData d, float2 pos) {
     return saturate(distance(straight, d.background.rgb) * INK_GAIN);
 }
 
+// Each group sets PASS, so the shader works at any position in a chained pipeline.
+static const int PASS = 2;
 static const int PASS_ACCUMULATE = 0;
 static const int PASS_COPY = 1;
 
@@ -47,10 +49,10 @@ composite(float4 color, KittyTextures t, KittyCustomShaderData d) {
 
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
-    if (t.group == PASS_ACCUMULATE) {
+    if (PASS == PASS_ACCUMULATE) {
         return accumulate(t, d);
     }
-    if (t.group == PASS_COPY) {
+    if (PASS == PASS_COPY) {
         return t.a.Sample(t.pos);
     }
     return composite(color, t, d);

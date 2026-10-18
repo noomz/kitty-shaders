@@ -1,10 +1,9 @@
 textures a persist
 
-var int FADE_MS 600
-var float GHOST_STRENGTH 0.5
-
 startgroup
     animation_step 33
+    var int PASS 0
+    var int FADE_MS 600
     shaders phosphor
     output_texture a
 endgroup
@@ -12,6 +11,7 @@ endgroup
 startgroup
     attach
     animation_step 33
+    var int PASS 1
     shaders phosphor
     output_texture persist
 endgroup
@@ -19,5 +19,7 @@ endgroup
 startgroup
     attach
     animation_step 33
+    var int PASS 2
+    var float GHOST_STRENGTH 0.5
     shaders phosphor
 endgroup
