@@ -7,9 +7,9 @@
 // Requires: cursor_trail 1
 // Option: SPARK_COUNT (int, default 24): maximum sparks per move, limited to 6 through 64
 // Option: LIFETIME (float, default 0.65): spark lifetime in seconds, limited to 0.05 through 0.8
-// Option: SPEED (float, default 4.0): launch speed in cursor heights per second
-// Option: GRAVITY (float, default 18.0): downward acceleration in cursor heights per second squared
-// Option: SPARK_SIZE (float, default 0.075): spark radius as a fraction of cursor height
+// Option: SPEED (float, default 8.0): launch speed in cursor heights per second
+// Option: GRAVITY (float, default 28.0): downward acceleration in cursor heights per second squared
+// Option: SPARK_SIZE (float, default 0.14): spark radius as a fraction of cursor height
 // Option: AFTERGLOW_MS (float, default 65.0): afterglow decay time in milliseconds, limited to 1 through 80
 // Option: OPACITY (float, default 0.9): spark opacity from zero to one
 // Option: SPARK_COLOR (float3, default float3(1.0, 0.18, 0.015)): spark color in linear RGB
@@ -18,9 +18,9 @@ import kitty_custom_shader_types;
 
 static const int SPARK_COUNT = 24;
 static const float LIFETIME = 0.65;
-static const float SPEED = 4.0;
-static const float GRAVITY = 18.0;
-static const float SPARK_SIZE = 0.075;
+static const float SPEED = 8.0;
+static const float GRAVITY = 28.0;
+static const float SPARK_SIZE = 0.14;
 static const float AFTERGLOW_MS = 65.0;
 static const float OPACITY = 0.9;
 static const float3 SPARK_COLOR = float3(1.0, 0.18, 0.015);
@@ -64,7 +64,8 @@ spark_coverage(float2 px, float2 dimensions, KittyCustomShaderData d) {
             float life = lifetime * lerp(0.7, 1.0, random.z);
             if (elapsed < 0.0 || elapsed >= life) continue;
 
-            float2 velocity = float2(random.y * 2.0 - 1.0, 0.35 + 0.65 * random.z) * speed;
+            float lift = frac(random.x * 13.7 + random.y * 5.3 + random.z * 2.9);
+            float2 velocity = float2(random.y * 2.0 - 1.0, 0.2 + 0.8 * lift) * speed * lerp(0.45, 1.0, random.z);
             float2 position = lerp(from, to, along) + velocity * elapsed;
             position.y -= 0.5 * gravity * elapsed * elapsed;
             float fade = 1.0 - smoothstep(life * 0.35, life, elapsed);
