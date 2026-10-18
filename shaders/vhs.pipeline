@@ -1,0 +1,13 @@
+startgroup
+    animation_step 50
+    var float CHROMA_PX 1.5
+    var float CHROMA_STRENGTH 0.7
+    var float TRACKING_WIDTH 0.08
+    var float TRACKING_SPEED 0.12
+    var float TRACKING_PX 3.0
+    var float TRACKING_STRENGTH 0.08
+    var float JUMP_PX 5.0
+    var int JUMP_INTERVAL 8
+    var float JUMP_DURATION 0.15
+    shaders vhs
+endgroup
