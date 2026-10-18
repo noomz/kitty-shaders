@@ -6,7 +6,7 @@
 // Look: A faint tint on the empty background, dark on dark schemes and light on light ones, whose hue drifts slowly through the color wheel over minutes.
 // Option: STRENGTH (float, default 0.35): how strongly the tint colors the empty background
 // Option: HUE_SECONDS (int, default 240): seconds for one full trip through the hues
-// Option: LIGHTNESS (float, default 0.1): how far the tint's color departs from black on dark schemes or white on light ones, capped at 0.13 on light schemes
+// Option: LIGHTNESS (float, default 0.1): how far the tint departs from black on dark schemes or white on light ones, scaled up 4.5 times on light schemes, where values above 0.13 add nothing
 // Option: SPAN (float, default 0.12): fraction of the hue wheel spanned from top of screen to bottom
 // Source: Original design
 
