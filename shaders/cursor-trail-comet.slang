@@ -6,13 +6,18 @@
 // Look: A thin tapered tail in the cursor color that fades fast.
 // Requires: cursor_trail 1
 // Option: TAIL_LENGTH (float, default 0.4): tail length as a fraction of the jump
-// Option: FADE_MS (int, default 150): how fast the tail fades
+// Option: FADE_MS (int, default 150): how fast the tail fades, at most 200
 // Source: Inspired by sahaj-b cursor_tail (MIT)
 
 import kitty_custom_shader_types;
 
 static const float TAIL_LENGTH = 0.4;
 static const int FADE_MS = 150;
+
+static float
+luminance(float3 c) {
+    return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
 
 static float2
 edge_center(float4 edge, float2 pixelDims) {
@@ -38,7 +43,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     if (d.cursor_color.a <= 0.0) return color;
     if (d.cursor_trail_history_age[0].x < 0.0) return color;
 
-    float fade = 1.0 - saturate(d.cursor_trail_history_age[0].x * 1000.0 / max(float(FADE_MS), 1.0));
+    float fade = 1.0 - saturate(d.cursor_trail_history_age[0].x * 1000.0 / clamp(float(FADE_MS), 1.0, 200.0));
     if (fade <= 0.0) return color;
 
     float2 pixelDims = max(float2(d.viewport_size_pixels) * t.viewport.zw, float2(1.0));
@@ -74,5 +79,8 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         step(d.cursor_trail_edge.w, uv.y) * step(uv.y, d.cursor_trail_edge.z);
     alpha *= 1.0 - insideCursor;
 
-    return float4(lerp(color.rgb, d.cursor_color.rgb, alpha), color.a);
+    float contrast = (max(luminance(d.cursor_color.rgb), luminance(d.background.rgb)) + 0.05)
+                   / (min(luminance(d.cursor_color.rgb), luminance(d.background.rgb)) + 0.05);
+    float3 tail = lerp(d.foreground.rgb, d.cursor_color.rgb, smoothstep(2.0, 3.0, contrast));
+    return float4(lerp(color.rgb, tail, alpha), color.a);
 }
