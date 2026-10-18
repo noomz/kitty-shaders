@@ -22,6 +22,8 @@ static const float SPAN = 0.12;
 
 static const float3 PALETTE_D = float3(0.0, 1.0 / 3.0, 2.0 / 3.0);
 static const float TAU = 6.28318530718;
+// Linear steps near white look about 5 times smaller than near black, so the light tint's departure from white is scaled up and built in sRGB.
+static const float LIGHT_SCALE = 4.5;
 
 float3
 palette(float phase) {
@@ -34,7 +36,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float phase = d.wrapped_time(uint(period)) / float(period);
     float3 hue = palette(phase + (1.0 - t.pos.y) * SPAN);
     float bg_luma = dot(d.background.rgb, float3(0.2126, 0.7152, 0.0722));
-    float3 tint = lerp(hue * LIGHTNESS, 1.0 - (1.0 - hue) * LIGHTNESS, smoothstep(0.1, 0.3, bg_luma));
+    float3 tint = lerp(hue * LIGHTNESS, pow(saturate(1.0 - hue * LIGHTNESS * LIGHT_SCALE), float3(2.2)), smoothstep(0.1, 0.3, bg_luma));
     float3 diff = abs(color.rgb - d.background.rgb);
     float bgness = 1.0 - smoothstep(0.0, 0.12, max(diff.r, max(diff.g, diff.b)));
     return float4(lerp(color.rgb, tint, saturate(STRENGTH) * bgness), color.a);
