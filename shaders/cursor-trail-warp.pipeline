@@ -1,0 +1,10 @@
+startgroup
+    animation_start cursor-trail-move
+    animation_stop cursor-trail-stop
+    animation_step 16
+    var float STRETCH 0.35
+    var float MAX_STRETCH 6.0
+    var float SKEW 0.65
+    var float OPACITY 0.85
+    shaders cursor-trail-warp
+endgroup
