@@ -1,0 +1,10 @@
+startgroup
+    animation_start bell-in-window
+    animation_stop 400
+    animation_step 16
+    var float OFFSET_PX 6.0
+    var float BAND_HEIGHT_PX 24.0
+    var int JITTER_STEPS 14
+    var float STRENGTH 0.9
+    shaders bell-glitch
+endgroup
