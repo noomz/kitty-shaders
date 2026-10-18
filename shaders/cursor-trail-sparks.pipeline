@@ -1,0 +1,31 @@
+textures a persist
+
+var int SPARK_COUNT 24
+var float LIFETIME 0.65
+var float SPEED 4.0
+var float GRAVITY 18.0
+var float SPARK_SIZE 0.075
+var float AFTERGLOW_MS 65.0
+var float OPACITY 0.9
+var float3 SPARK_COLOR float3(1.0, 0.18, 0.015)
+
+startgroup
+    animation_start cursor-trail-move | cursor-trail-stop
+    animation_stop 1000
+    animation_step 16
+    shaders cursor-trail-sparks
+    output_texture a
+endgroup
+
+startgroup
+    attach
+    animation_step 16
+    shaders cursor-trail-sparks
+    output_texture persist
+endgroup
+
+startgroup
+    attach
+    animation_step 16
+    shaders cursor-trail-sparks
+endgroup
