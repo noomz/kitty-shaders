@@ -13,15 +13,11 @@
 
 import kitty_custom_shader_types;
 
-// Notes. The group runs for a fixed duration set in the pipeline, so animation_progress goes
-// 0 to 1 and both the shake and the border fade to zero at the end. Pixels outside the belled
-// pane are returned unchanged. Shaken content is sampled only from inside the pane, so it never
-// pulls in a neighbor's text. AMBER is linear RGB, about sRGB (255, 191, 0).
 static const float SHAKE_PX = 10.0;
 static const float SHAKE_CYCLES = 4.0;
 static const float BORDER_PX = 4.0;
 static const float BORDER_ALPHA = 0.9;
-static const float3 AMBER = float3(1.0, 0.52, 0.0);
+static const float3 AMBER_LINEAR = float3(1.0, 0.52, 0.0);
 
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
@@ -41,6 +37,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float2 edge = min(t.pos - lo, hi - t.pos) * px;
     float nearest = min(edge.x, edge.y);
     float border = 1.0 - smoothstep(BORDER_PX - 1.0, BORDER_PX, nearest);
-    result.rgb = lerp(result.rgb, AMBER, border * BORDER_ALPHA * fade);
+    result.rgb = lerp(result.rgb, AMBER_LINEAR, border * BORDER_ALPHA * fade);
     return result;
 }
