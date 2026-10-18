@@ -25,6 +25,10 @@ static const float AFTERGLOW_MS = 65.0;
 static const float OPACITY = 0.9;
 static const float3 SPARK_COLOR = float3(1.0, 0.18, 0.015);
 
+static const int GROUP_SIMULATE = 0;
+static const int GROUP_COPY = 1;
+static const float CLEAR_HISTORY_AT = 0.92;
+
 static float2
 cursor_center(float4 edges, float2 dimensions) {
     return float2(edges.x + edges.y, edges.z + edges.w) * 0.5 * dimensions;
@@ -73,10 +77,9 @@ spark_coverage(float2 px, float2 dimensions, KittyCustomShaderData d) {
 
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
-    if (t.group == 0) {
-        // Clear history before shutdown so the next activation cannot revive old sparks.
+    if (t.group == GROUP_SIMULATE) {
         float age = d.cursor_trail_history_age[0].x;
-        if (age < 0.0 || age >= 0.92 || t.animation_progress >= 0.92) return float4(0.0);
+        if (age < 0.0 || age >= CLEAR_HISTORY_AT || t.animation_progress >= CLEAR_HISTORY_AT) return float4(0.0);
         float2 dimensions = float2(d.viewport_size_pixels);
         float fresh = spark_coverage(t.pos * dimensions, dimensions, d);
         float decay = exp(-d.time_since_last_render * 1000.0 / clamp(AFTERGLOW_MS, 1.0, 80.0));
@@ -85,8 +88,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         if (coverage < 1.0 / 255.0) coverage = 0.0;
         return float4(0.0, 0.0, 0.0, coverage);
     }
-    // The scratch copy avoids sampling persist while it is the render target.
-    if (t.group == 1) return t.a.Sample(t.pos);
+    if (t.group == GROUP_COPY) return t.a.Sample(t.pos);
     float opacity = saturate(t.persist.Sample(t.pos).a * OPACITY);
     return float4(lerp(color.rgb, SPARK_COLOR, opacity), color.a);
 }
