@@ -4,9 +4,9 @@
 //
 // Name: snow
 // Look: Soft flakes, white on a dark scheme and gray on a light one, drift down behind the text, always on.
-// Option: FLAKE_COUNT (int, default 40): number of flakes on screen at once
+// Option: FLAKE_COUNT (int, default 40): number of flakes on screen at once, from 1 to 96 (values outside are clamped)
 // Option: SPEED (float, default 0.10): fall speed of the nearer flakes in window heights per second; the farther layer falls at 0.6 of it
-// Option: SIZE (float, default 1.6): flake radius in pixels
+// Option: SIZE (float, default 1.6): flake radius in pixels for a 1080 pixel tall window, scaled with the window height
 // Option: DRIFT (float, default 0.015): horizontal sway, window widths
 // Option: OPACITY (float, default 0.6): flake opacity
 // Source: Original design
@@ -41,7 +41,8 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float layer_flakes = float(clamp(FLAKE_COUNT, 1, 96)) * 0.5;
     float cell = sqrt(dims.x * dims.y / max(layer_flakes, 1.0));
     float2 pp = t.pos * dims;
-    float max_rad = SIZE * 1.4 + 1.0;
+    float size = SIZE * dims.y / 1080.0;
+    float max_rad = size * 1.4 + 1.0;
     float2 margin = clamp((max_rad + float2(DRIFT * dims.x, 0.0)) / cell, 0.0, 0.5);
     float coverage = 0.0;
     for (int layer = 0; layer < 2; layer++) {
@@ -53,7 +54,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         float sway = DRIFT * dims.x * sin(time * (0.3 + 0.7 * r2.z) + r2.w * TAU) / cell;
         float2 center = lerp(margin, 1.0 - margin, r1.xy) + float2(sway, 0.0);
         float dist = length((frac(uv) - center) * cell);
-        float rad = SIZE * (0.5 + 0.9 * r2.x);
+        float rad = size * (0.5 + 0.9 * r2.x);
         float a = (1.0 - smoothstep(rad - 1.0, rad + 1.0, dist)) * saturate(OPACITY) * (0.4 + 0.6 * r1.z);
         coverage = max(coverage, a);
     }
