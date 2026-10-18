@@ -50,8 +50,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float2 toC = edge_center(toEdge, pixelDims);
     float2 delta = toC - fromC;
     float jump = length(delta);
-    if (jump < 1.0) return color;
-
     float tailLen = saturate(TAIL_LENGTH) * jump;
     if (tailLen < 1.0) return color;
 
@@ -75,7 +73,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         step(d.cursor_trail_edge.x, uv.x) * step(uv.x, d.cursor_trail_edge.y) *
         step(d.cursor_trail_edge.w, uv.y) * step(uv.y, d.cursor_trail_edge.z);
     alpha *= 1.0 - insideCursor;
-    if (alpha <= 0.0) return color;
 
     return float4(lerp(color.rgb, d.cursor_color.rgb, alpha), color.a);
 }
