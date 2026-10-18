@@ -2,7 +2,6 @@
 startgroup
     animation_start cursor-trail-move
     animation_stop 600
-    animation_curve linear
     animation_step 16
     var float MIN_CELLS 4.0
     var float RADIUS 12.0
