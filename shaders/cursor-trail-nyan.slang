@@ -5,7 +5,7 @@
 // Name: cursor-trail-nyan
 // Look: Six rainbow bands stream behind the cursor along its jump, wiggle in two-frame steps and pull into the cursor.
 // Requires: cursor_trail 1
-// Option: LIFETIME_MS (int, default 500): how long a ribbon takes to pull into the cursor and vanish
+// Option: LIFETIME_MS (int, default 500): how long a ribbon takes to pull into the cursor and vanish, at most 550
 // Option: BAND_WIDTH (float, default 1.0): total ribbon width in cursor heights
 // Option: STEP_WIGGLE (float, default 0.1): size of the two-frame step wiggle in cursor heights, 0 for none
 // Option: SINE_WIGGLE (float, default 0.0): size of a smooth sine wiggle in cursor heights, 0 for none
@@ -17,9 +17,9 @@
 
 import kitty_custom_shader_types;
 
-// Every option below is replaced by a var line of the same name in the pipeline.
-// The pipeline's animation_stop must be a little over LIFETIME_MS.
+// The pipelines' animation_stop of 600 ms bounds the lifetime, so LIFETIME is capped at 550 ms.
 static const int LIFETIME_MS = 500;
+static const float LIFETIME = min(float(LIFETIME_MS), 550.0) * 0.001;
 static const float BAND_WIDTH = 1.0;
 static const float STEP_WIGGLE = 0.1;
 static const float SINE_WIGGLE = 0.0;
@@ -98,10 +98,10 @@ ribbon(float2 px, float2 from, float2 to, float scale, float age, float prog) {
     float half_w = max(0.5 * BAND_WIDTH * scale * lerp(1.0 - TAPER, 1.0, along), 1.5);
     float u = (w - wave) / (2.0 * half_w) + 0.5;
     float cover = saturate(half_w * (1.0 - abs(u * 2.0 - 1.0)) + 0.5);
-    if (u < 0.0 || u >= 1.0 || cover <= 0.0) return float4(0.0);
+    if (cover <= 0.0) return float4(0.0);
 
-    int band = min(int(u * 6.0), 5);
-    float3 srgb = HUE_CYCLE > 0.0 ? hue_to_srgb(float(band) / 7.0 + HUE_CYCLE * age) : BANDS[band];
+    int band = clamp(int(floor(u * 6.0)), 0, 5);
+    float3 srgb = HUE_CYCLE > 0.0 ? hue_to_srgb(float(band) / 6.0 + HUE_CYCLE * age) : BANDS[band];
     float fade = saturate((1.0 - prog) / 0.2);
     return float4(srgb_to_linear(srgb), cover * edge * fade);
 }
@@ -112,7 +112,7 @@ stars(float2 px, float2 from, float2 to, float scale, float age, float seed) {
     float len = length(path);
     float2 dir = path / len;
     float2 perp = float2(-dir.y, dir.x);
-    float life = float(LIFETIME_MS) * 0.001 * 0.7;
+    float life = LIFETIME * 0.7;
     float cov = 0.0;
     for (int j = 0; j < min(STARS, 16); j++) {
         float4 r = hash43(float3(float(j), seed, 3.0));
@@ -134,21 +134,20 @@ public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float2 pixelDims = float2(d.viewport_size_pixels) * t.viewport.zw;
     float2 px = t.pos * pixelDims;
-    float life = float(LIFETIME_MS) * 0.001;
 
     float3 acc = float3(0.0);
     float accA = 0.0;
     float starA = 0.0;
     for (int i = 0; i < 8; i++) {
         float age = move_age(d, i);
-        if (age < 0.0 || age >= life) break;
+        if (age < 0.0 || age >= LIFETIME) break;
         float4 from = rect_center_and_size(d.cursor_trail_history_from[i], pixelDims);
         float4 to = rect_center_and_size(d.cursor_trail_history_to[i], pixelDims);
         float scale = max(max(to.z, to.w), 1.0);
         if (length(to.xy - from.xy) < 0.5 * scale) continue;
         float reach = scale * (0.5 * BAND_WIDTH + STEP_WIGGLE + SINE_WIGGLE + STAR_SPREAD + STAR_SIZE + 0.5) + 2.0;
         if (any(px < min(from.xy, to.xy) - reach) || any(px > max(from.xy, to.xy) + reach)) continue;
-        float4 band = ribbon(px, from.xy, to.xy, scale, age, age / life);
+        float4 band = ribbon(px, from.xy, to.xy, scale, age, age / LIFETIME);
         float a = band.a * (1.0 - accA);
         acc += band.rgb * a;
         accA += a;
