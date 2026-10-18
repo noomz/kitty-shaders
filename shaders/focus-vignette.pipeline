@@ -1,7 +1,3 @@
-var float INACTIVE_DIM 0.45
-var float VIGNETTE_STRENGTH 0.4
-var float VIGNETTE_INNER 0.35
-
 textures a b persist
 
 startgroup
@@ -40,5 +36,8 @@ endgroup
 startgroup
     animation_step 0
     var int PASS 4
+    var float INACTIVE_DIM 0.45
+    var float VIGNETTE_STRENGTH 0.4
+    var float VIGNETTE_INNER 0.35
     shaders focus-vignette
 endgroup
