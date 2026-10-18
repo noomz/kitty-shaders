@@ -3,7 +3,7 @@
 // Distributed under terms of the GPLv3 license.
 //
 // Name: bell-shake
-// Look: The pane that rang the bell flashes an amber border and shakes sideways for half a second.
+// Look: The pane that rang the bell flashes an amber border and shakes sideways for half a second, on top of kitty's own visual bell flash.
 // Requires: visual_bell_duration 0.5
 // Option: SHAKE_PX (float, default 10.0): peak sideways shake of the pane content in pixels
 // Option: SHAKE_CYCLES (float, default 4.0): number of back-and-forth swings during the effect
@@ -32,7 +32,8 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
 
     float shake = sin(t.animation_progress * SHAKE_CYCLES * 6.28318530718) * fade * SHAKE_PX / px.x;
     float2 src = float2(clamp(t.pos.x - shake, lo.x, hi.x), t.pos.y);
-    float4 result = t.backbuffer.Sample(src);
+    float4 sample = t.backbuffer.Sample(src);
+    float4 result = float4(sample.rgb / max(sample.a, 1e-4), sample.a);
 
     float2 edge = min(t.pos - lo, hi - t.pos) * px;
     float nearest = min(edge.x, edge.y);
