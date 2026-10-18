@@ -1,0 +1,9 @@
+startgroup
+    animation_step 16
+    var int FLAKE_COUNT 40
+    var float SPEED 0.10
+    var float SIZE 1.6
+    var float DRIFT 0.015
+    var float OPACITY 0.6
+    shaders snow
+endgroup
