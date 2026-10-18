@@ -3,7 +3,7 @@
 // Distributed under terms of the GPLv3 license.
 //
 // Name: phosphor
-// Look: Scrolling text leaves faint green ghost copies that fade out like an old phosphor screen, cursor included.
+// Look: Text that scrolls or changes leaves faint green ghost copies that fade out like an old phosphor screen, cursor included.
 // Requires: cursor_blink_interval 0
 // Option: FADE_MS (int, default 600): how long a ghost takes to fade out
 // Option: GHOST_STRENGTH (float, default 0.5): how strongly the ghost tints the screen
