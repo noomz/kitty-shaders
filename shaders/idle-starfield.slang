@@ -65,5 +65,5 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         }
     }
 
-    return lerp(color, float4(float3(stars), 1.0), fade);
+    return float4(lerp(color.rgb, float3(stars), fade), color.a);
 }
