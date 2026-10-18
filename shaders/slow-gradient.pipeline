@@ -1,5 +1,5 @@
 startgroup
-    animation_step 100
+    animation_step 250
     var float STRENGTH 0.35
     var int HUE_SECONDS 240
     var float LIGHTNESS 0.1

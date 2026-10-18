@@ -3,10 +3,10 @@
 // Distributed under terms of the GPLv3 license.
 //
 // Name: slow-gradient
-// Look: A dark tint over the whole screen whose hue drifts slowly through the color wheel over minutes.
-// Option: STRENGTH (float, default 0.35): how strongly the tint colors the screen
+// Look: A faint tint on the empty background, dark on dark schemes and light on light ones, whose hue drifts slowly through the color wheel over minutes.
+// Option: STRENGTH (float, default 0.35): how strongly the tint colors the empty background
 // Option: HUE_SECONDS (int, default 240): seconds for one full trip through the hues
-// Option: LIGHTNESS (float, default 0.1): how bright the tint is
+// Option: LIGHTNESS (float, default 0.1): how far the tint's color departs from black on dark schemes or white on light ones
 // Option: SPAN (float, default 0.12): fraction of the hue wheel spanned from top of screen to bottom
 // Source: Original design
 
@@ -32,6 +32,10 @@ public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     int period = max(HUE_SECONDS, 1);
     float phase = d.wrapped_time(uint(period)) / float(period);
-    float3 tint = palette(phase + (1.0 - t.pos.y) * SPAN) * LIGHTNESS;
-    return float4(lerp(color.rgb, tint, saturate(STRENGTH)), color.a);
+    float3 hue = palette(phase + (1.0 - t.pos.y) * SPAN);
+    float bg_luma = dot(d.background.rgb, float3(0.2126, 0.7152, 0.0722));
+    float3 tint = lerp(hue * LIGHTNESS, 1.0 - (1.0 - hue) * LIGHTNESS, smoothstep(0.1, 0.3, bg_luma));
+    float3 diff = abs(color.rgb - d.background.rgb);
+    float bgness = 1.0 - smoothstep(0.0, 0.12, max(diff.r, max(diff.g, diff.b)));
+    return float4(lerp(color.rgb, tint, saturate(STRENGTH) * bgness), color.a);
 }
