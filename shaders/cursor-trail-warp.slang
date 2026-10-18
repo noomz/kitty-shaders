@@ -18,12 +18,6 @@ static const float MAX_STRETCH = 6.0;
 static const float SKEW = 0.65;
 static const float OPACITY = 0.85;
 
-public float2
-pointer_map(float2 pos, KittyCustomShaderData d) {
-    // Only the cursor silhouette changes, so text hit testing stays in place.
-    return pos;
-}
-
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float opacity = d.cursor_trail_color.a * saturate(OPACITY);
@@ -55,7 +49,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float shear = clamp(SKEW, -1.0, 1.0) * saturate(extension / width);
     float2 warpCenter = center - direction * (extension * 0.5);
 
-    // Invert the stretch and shear in the motion basis to recover a rectangle.
     float2 along = (direction - shear * perpendicular) / stretch;
     float2 rowX = direction.x * along + perpendicular.x * perpendicular;
     float2 rowY = direction.y * along + perpendicular.y * perpendicular;
@@ -65,7 +58,6 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float2 distanceToEdge = (abs(local) - halfSize) / float2(length(rowX), length(rowY));
     float coverage = saturate(0.5 - max(distanceToEdge.x, distanceToEdge.y));
 
-    // Preserve the native cursor and its glyph instead of painting over them.
     if (all(px >= cursorMin) && all(px <= cursorMax)) return color;
     return float4(lerp(color.rgb, d.cursor_trail_color.rgb, coverage * opacity), color.a);
 }
