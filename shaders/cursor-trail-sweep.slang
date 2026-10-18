@@ -26,6 +26,25 @@ rect_pixels(float4 edges, float2 dims) {
     return float4(edges.x * dims.x, edges.y * dims.x, edges.w * dims.y, edges.z * dims.y);
 }
 
+static float
+box_sdf(float2 offset, float2 half_size) {
+    float2 excess = abs(offset) - half_size;
+    return length(max(excess, float2(0.0))) + min(max(excess.x, excess.y), 0.0);
+}
+
+static float
+swept_sdf(float2 px, float2 from, float2 to, float2 half_size) {
+    float lo = 0.0;
+    float hi = 1.0;
+    for (int i = 0; i < 10; i++) {
+        float m1 = lo + (hi - lo) / 3.0;
+        float m2 = hi - (hi - lo) / 3.0;
+        if (box_sdf(px - lerp(from, to, m1), half_size) < box_sdf(px - lerp(from, to, m2), half_size)) hi = m2;
+        else lo = m1;
+    }
+    return box_sdf(px - lerp(from, to, (lo + hi) * 0.5), half_size);
+}
+
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float age = d.cursor_trail_history_age[0].x;
@@ -42,16 +61,14 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float4 to = rect_pixels(d.cursor_trail_history_to[0], dims);
     float4 fr = lerp(from, to, u);
 
-    float x0 = min(fr.x, to.x), x1 = max(fr.y, to.y);
-    float y0 = min(fr.z, to.z), y1 = max(fr.w, to.w);
-    float2 db = abs(px - float2((x0 + x1) * 0.5, (y0 + y1) * 0.5)) - float2(x1 - x0, y1 - y0) * 0.5;
-    float sdf = length(max(db, float2(0.0))) + min(max(db.x, db.y), 0.0);
-    float inside = 1.0 - smoothstep(-1.5, 1.5, sdf);
-    if (inside <= 0.0) return color;
+    float2 front_center = float2(fr.x + fr.y, fr.z + fr.w) * 0.5;
+    float2 cursor_center = float2(to.x + to.y, to.z + to.w) * 0.5;
+    float2 half_size = float2(to.y - to.x, to.w - to.z) * 0.5;
+    if (box_sdf(px - (front_center + cursor_center) * 0.5, half_size + abs(cursor_center - front_center) * 0.5) > 1.5) return color;
 
-    float2 dc = abs(px - float2((to.x + to.y) * 0.5, (to.z + to.w) * 0.5)) - float2(to.y - to.x, to.w - to.z) * 0.5;
-    float sdfc = length(max(dc, float2(0.0))) + min(max(dc.x, dc.y), 0.0);
-    float alpha = saturate(OPACITY) * d.cursor_color.a * (1.0 - front) * inside * (1.0 - (1.0 - smoothstep(-1.5, 1.5, sdfc)));
+    float inside = 1.0 - smoothstep(-1.5, 1.5, swept_sdf(px, front_center, cursor_center, half_size));
+    float outside_cursor = smoothstep(-1.5, 1.5, box_sdf(px - cursor_center, half_size));
+    float alpha = saturate(OPACITY) * d.cursor_color.a * (1.0 - front) * inside * outside_cursor;
     if (alpha <= 0.0) return color;
     float lo = min(luminance(d.cursor_color.rgb), luminance(d.background.rgb));
     float hi = max(luminance(d.cursor_color.rgb), luminance(d.background.rgb));
