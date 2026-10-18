@@ -1,0 +1,9 @@
+startgroup
+    animation_start cursor-trail-move
+    animation_stop 600
+    animation_step 16
+    var float HUE_CYCLE 1.5
+    var int STARS 10
+    var float STEP_WIGGLE 0.14
+    shaders cursor-trail-nyan
+endgroup

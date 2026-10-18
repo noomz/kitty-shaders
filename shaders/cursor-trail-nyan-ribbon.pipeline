@@ -1,0 +1,9 @@
+startgroup
+    animation_start cursor-trail-move
+    animation_stop 600
+    animation_step 16
+    var float STEP_WIGGLE 0.0
+    var float SINE_WIGGLE 0.12
+    var float TAPER 0.7
+    shaders cursor-trail-nyan
+endgroup
