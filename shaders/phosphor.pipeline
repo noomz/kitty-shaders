@@ -1,0 +1,22 @@
+textures a persist
+
+startgroup
+    animation_step 33
+    var int FADE_MS 600
+    shaders phosphor
+    output_texture a
+endgroup
+
+startgroup
+    attach
+    animation_step 33
+    shaders phosphor
+    output_texture persist
+endgroup
+
+startgroup
+    attach
+    animation_step 33
+    var float GHOST_STRENGTH 0.4
+    shaders phosphor
+endgroup
