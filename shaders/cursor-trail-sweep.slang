@@ -33,16 +33,35 @@ box_sdf(float2 offset, float2 half_size) {
 }
 
 static float
+segment_distance(float2 px, float2 from, float2 to) {
+    float2 along = to - from;
+    float h = saturate(dot(px - from, along) / max(dot(along, along), 1e-6));
+    return length(px - from - along * h);
+}
+
+static float
 swept_sdf(float2 px, float2 from, float2 to, float2 half_size) {
-    float lo = 0.0;
-    float hi = 1.0;
-    for (int i = 0; i < 10; i++) {
-        float m1 = lo + (hi - lo) / 3.0;
-        float m2 = hi - (hi - lo) / 3.0;
-        if (box_sdf(px - lerp(from, to, m1), half_size) < box_sdf(px - lerp(from, to, m2), half_size)) hi = m2;
-        else lo = m1;
+    float2 flip = float2(to.x < from.x ? -1.0 : 1.0, to.y < from.y ? -1.0 : 1.0);
+    float2 p = (px - from) * flip;
+    float2 d = abs(to - from);
+    float2 v[6] = {
+        float2(-half_size.x, -half_size.y),
+        float2(half_size.x, -half_size.y),
+        float2(d.x + half_size.x, d.y - half_size.y),
+        float2(d.x + half_size.x, d.y + half_size.y),
+        float2(d.x - half_size.x, d.y + half_size.y),
+        float2(-half_size.x, half_size.y),
+    };
+    float nearest = 1e20;
+    bool inside = true;
+    for (int i = 0; i < 6; i++) {
+        float2 edge = v[(i + 1) % 6] - v[i];
+        float2 w = p - v[i];
+        float2 closest = w - edge * saturate(dot(w, edge) / max(dot(edge, edge), 1e-6));
+        nearest = min(nearest, dot(closest, closest));
+        inside = inside && edge.x * w.y - edge.y * w.x >= 0.0;
     }
-    return box_sdf(px - lerp(from, to, (lo + hi) * 0.5), half_size);
+    return inside ? -sqrt(nearest) : sqrt(nearest);
 }
 
 public float4
@@ -63,8 +82,8 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
 
     float2 front_center = float2(fr.x + fr.y, fr.z + fr.w) * 0.5;
     float2 cursor_center = float2(to.x + to.y, to.z + to.w) * 0.5;
-    float2 half_size = float2(to.y - to.x, to.w - to.z) * 0.5;
-    if (box_sdf(px - (front_center + cursor_center) * 0.5, half_size + abs(cursor_center - front_center) * 0.5) > 1.5) return color;
+    float2 half_size = float2(lerp(from.y - from.x, to.y - to.x, u), lerp(from.w - from.z, to.w - to.z, u)) * 0.5;
+    if (segment_distance(px, front_center, cursor_center) > length(half_size) + 1.5) return color;
 
     float inside = 1.0 - smoothstep(-1.5, 1.5, swept_sdf(px, front_center, cursor_center, half_size));
     float outside_cursor = smoothstep(-1.5, 1.5, box_sdf(px - cursor_center, half_size));
