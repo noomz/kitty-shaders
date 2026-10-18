@@ -4,10 +4,10 @@
 //
 // Name: snow
 // Look: Soft flakes, white on a dark scheme and gray on a light one, drift down behind the text, always on.
-// Option: FLAKE_COUNT (int, default 40): number of flakes on screen at once, from 1 to 96 (values outside are clamped)
+// Option: FLAKE_COUNT (int, default 40): about this many flakes on screen at once, from 1 to 96 (values outside are clamped)
 // Option: SPEED (float, default 0.10): fall speed of the nearer flakes in window heights per second; the farther layer falls at 0.6 of it
-// Option: SIZE (float, default 1.6): flake radius in pixels for a 1080 pixel tall window, scaled with the window height
-// Option: DRIFT (float, default 0.015): horizontal sway, window widths
+// Option: SIZE (float, default 1.6): flake radius in pixels, scaled up in windows taller than 1080 pixels
+// Option: DRIFT (float, default 0.015): horizontal sway in window widths, capped so a flake stays inside its cell (about 0.057 at the default count in a 1920 pixel wide window)
 // Option: OPACITY (float, default 0.6): flake opacity
 // Source: Original design
 
@@ -41,9 +41,10 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
     float layer_flakes = float(clamp(FLAKE_COUNT, 1, 96)) * 0.5;
     float cell = sqrt(dims.x * dims.y / max(layer_flakes, 1.0));
     float2 pp = t.pos * dims;
-    float size = SIZE * dims.y / 1080.0;
+    float size = SIZE * max(dims.y / 1080.0, 1.0);
     float max_rad = size * 1.4 + 1.0;
-    float2 margin = clamp((max_rad + float2(DRIFT * dims.x, 0.0)) / cell, 0.0, 0.5);
+    float drift_px = min(DRIFT * dims.x, max(0.5 * cell - max_rad, 0.0));
+    float2 margin = clamp((max_rad + float2(drift_px, 0.0)) / cell, 0.0, 0.5);
     float coverage = 0.0;
     for (int layer = 0; layer < 2; layer++) {
         float fall = time * SPEED * dims.y * (layer == 0 ? 1.0 : 0.6);
@@ -51,7 +52,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         float2 id = floor(uv);
         float4 r1 = hash43(float3(id, float(layer) + 1.23));
         float4 r2 = hash43(float3(id, float(layer) + 7.89));
-        float sway = DRIFT * dims.x * sin(time * (0.3 + 0.7 * r2.z) + r2.w * TAU) / cell;
+        float sway = drift_px * sin(time * (0.3 + 0.7 * r2.z) + r2.w * TAU) / cell;
         float2 center = lerp(margin, 1.0 - margin, r1.xy) + float2(sway, 0.0);
         float dist = length((frac(uv) - center) * cell);
         float rad = size * (0.5 + 0.9 * r2.x);
