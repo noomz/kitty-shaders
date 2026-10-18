@@ -1,0 +1,28 @@
+textures a persist
+var float EASE_POWER 2.0
+
+startgroup
+    animation_step 0
+    shaders tab-slide
+    output_texture a
+endgroup
+
+startgroup
+    animation_start tab-change
+    animation_stop 500
+    animation_step 16
+    shaders tab-slide
+    output_texture a
+endgroup
+
+startgroup
+    animation_step 0
+    shaders tab-slide
+    output_texture persist
+endgroup
+
+startgroup
+    attach
+    animation_step 0
+    shaders tab-slide
+endgroup
