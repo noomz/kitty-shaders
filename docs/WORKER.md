@@ -138,7 +138,8 @@ during the ease and pops back at the end.
 
 A shader that needs several groups (a `textures ... persist` history for sparks, tab-slide or
 phosphor) still uses one `.slang` file: every group names it in `shaders`, and every group sets
-a `var int PASS` that the shader branches on. Do not branch on `t.group`: it is the group's index
+a `var int PASS` that the shader branches on. Since every group sets it, give
+the `static const int PASS` the last group's value. Do not branch on `t.group`: it is the group's index
 in the chained pipeline, so it shifts when another shader is listed first (sparks after nyan
 tinted the whole screen orange). kitty has one `persist` per window, shared by the whole chain,
 so two shaders that keep a `persist` history cannot run together.
