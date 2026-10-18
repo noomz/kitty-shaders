@@ -49,6 +49,5 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         source = clamp(source, ca.xy + half_texel, ca.xy + ca.zw - half_texel);
         return t.backbuffer.Sample(source);
     }
-    // The advancing seam only reads history at pixels it has never covered.
     return t.persist.Sample(t.pos);
 }
