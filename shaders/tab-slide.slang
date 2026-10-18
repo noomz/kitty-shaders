@@ -10,6 +10,10 @@
 import kitty_custom_shader_types;
 
 static const float EASE_POWER = 2.0;
+// Each group sets PASS, so the shader works at any position in a chained pipeline.
+static const int PASS = 2;
+static const int PASS_CAPTURE = 0;
+static const int PASS_COPY = 2;
 
 static float4
 straight(float4 premultiplied) {
@@ -18,8 +22,8 @@ straight(float4 premultiplied) {
 
 public float4
 fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
-    if (t.group == 0) return color;
-    if (t.group >= 2) return straight(t.a.Sample(t.pos));
+    if (PASS == PASS_CAPTURE) return color;
+    if (PASS == PASS_COPY) return straight(t.a.Sample(t.pos));
 
     float4 ca = d.central_area;
     if (ca.z <= 0.0 || ca.w <= 0.0 || d.frame_counter == 0) return color;
