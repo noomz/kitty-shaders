@@ -6,7 +6,7 @@
 // Look: The cursor stretches and skews along each jump, then snaps back to its normal shape.
 // Requires: cursor_trail 1
 // Option: STRETCH (float, default 0.35): extra cursor length as a fraction of the remaining jump
-// Option: MAX_STRETCH (float, default 6.0): maximum extra length in cursor widths along the motion
+// Option: MAX_STRETCH (float, default 6.0): maximum extra length, in cursor extents measured along the motion
 // Option: SKEW (float, default 0.65): shear along the motion, from -1 to 1
 // Option: OPACITY (float, default 0.85): opacity of the stretched part, from 0 to 1
 // Source: Inspired by sahaj-b cursor_warp (MIT)
