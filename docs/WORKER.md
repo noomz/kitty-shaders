@@ -1,9 +1,8 @@
 # Worker brief: add one shader
 
-You build one shader for kitty-shaders. Your task row in
-`docs/plans/collection-plan.md` names the shader, its look, its triggers and its source. This
-file is the rest of what you need. The root reviews your diff and runs the live and perf lanes;
-you do not.
+You build one shader for kitty-shaders: decide its name, its look, its triggers and its source
+first. This file is the rest of what you need. The maintainer reviews your diff and runs the live
+and perf lanes.
 
 ## Read first
 
